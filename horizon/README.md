@@ -47,6 +47,9 @@ Compile `AMReX` and `Silo`
 
 ```bash
 $ETKGUIDE/gcc-nvcc/Install-AMReX
+```
+
+```bash
 $ETKGUIDE/gcc-nvcc/Install-Silo
 ```
 
