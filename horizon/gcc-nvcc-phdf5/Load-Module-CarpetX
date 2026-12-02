@@ -1,0 +1,15 @@
+#!/bin/bash
+
+# Horizon exposes phdf5 in the GCC 16 module hierarchy. Keep its CUDA-aware
+# Open MPI and use GCC 15 to compile the application, as required by NVCC 13.3.
+module reset &&
+    module load gcc/16.1.0 cuda/13.3 openmpi/5.0.11 nvpl/26.9 phdf5/1.14.6 ||
+    return 1
+
+if [[ ! -x /opt/apps/gcc/15.3.0/bin/g++ ]]; then
+    echo "GCC 15.3.0 is required as the CUDA host compiler." >&2
+    return 1
+fi
+if [[ ${PATH%%:*} != /opt/apps/gcc/15.3.0/bin ]]; then
+    export PATH="/opt/apps/gcc/15.3.0/bin:$PATH"
+fi

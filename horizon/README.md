@@ -66,6 +66,26 @@ $ETKGUIDE/../CompileScript/Compile-ETK -e etk \
 
 Silo is built from the thorn’s bundled source against the same system serial HDF5 used by Cactus. The separate build works around the thorn’s CMake link flag handling. The expected executable is `$ETKPATH/Cactus/exe/cactus_etk`. To resume a build after fixing an error, repeat the `Compile-ETK` command without `--fresh`.
 
+## Build with parallel HDF5
+
+The `gcc-nvcc-phdf5` variant uses Horizon’s installed `phdf5/1.14.6` module for Cactus, openPMD, and Silo. The module comes from the GCC 16 hierarchy with CUDA-aware Open MPI 5.0.11. The loader puts GCC 15.3 first on `PATH` for compilation because CUDA 13.3 supports GCC through version 15 on Arm. [CUDA 13.3 host compiler support](https://docs.nvidia.com/cuda/archive/13.3.0/cuda-installation-guide-linux/index.html#host-compiler-support-policy)
+
+After downloading the same thorn list, build AMReX, Silo, and Cactus in the parallel HDF5 environment.
+
+```bash
+source "$ETKGUIDE/gcc-nvcc-phdf5/Load-Module-CarpetX"
+"$ETKGUIDE/gcc-nvcc-phdf5/Install-AMReX"
+"$ETKGUIDE/gcc-nvcc-phdf5/Install-Silo"
+
+cd "$ETKPATH/Cactus"
+"$ETKGUIDE/../CompileScript/Compile-ETK" -e etk_phdf5 \
+    -c "$ETKGUIDE/gcc-nvcc-phdf5/horizon.cfg" \
+    -t thornlists/asterx.th \
+    -j 8 --fresh
+```
+
+The executable is `$ETKPATH/Cactus/exe/cactus_etk_phdf5`. To resume a build after fixing an error, repeat the build command without `--fresh`.
+
 ## Submit a GPU job
 
 From a simulation directory on `$SCRATCH` containing `params.par`, submit one job with four MPI ranks on a full GPU node and one rank per GPU. The job script loads the build modules, and `SubmitJobs` launches Cactus with TACC’s `ibrun`.
@@ -78,3 +98,5 @@ $ETKGUIDE/../SubmitScript/SubmitJobs -n 1 \
 ```
 
 When the production partitions are available, use `-q gpu-dev` for a short test or `-q gpu` for a production run. Keep `-m` at four times the node count for one rank per GPU. [TACC partitions and job launching](https://docs.tacc.utexas.edu/hpc/horizon/#running-jobs)
+
+For the parallel HDF5 variant, pass `-e "$ETKPATH/Cactus/exe/cactus_etk_phdf5"` and `-s "$ETKGUIDE/subscript-baremetal-phdf5"` to load the matching modules on the compute node.
