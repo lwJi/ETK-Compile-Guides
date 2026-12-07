@@ -25,7 +25,8 @@ display_usage() {
     echo "  -p  Path to the parameter file"
     echo ""
     echo "Optional Arguments:"
-    echo "  -s  Subscript"
+    echo "  -s  Subscript (default: ./subscript-baremetal if present, otherwise the"
+    echo "      subscript-baremetal shipped with SubmitJobs)"
     echo "  OR provide all of the following:"
     echo "    -N  Number of nodes"
     echo "    -m  Number of MPI tasks"
@@ -107,7 +108,13 @@ display_job_config() {
 
 main() {
     # Default Values
-    default_subscript="subscript-baremetal"
+    # Prefer a subscript-baremetal in the current directory, otherwise fall
+    # back to the one shipped next to this script
+    if [[ -f "subscript-baremetal" ]]; then
+        default_subscript="subscript-baremetal"
+    else
+        default_subscript="$(dirname "$(realpath "$0")")/subscript-baremetal"
+    fi
 
     # Process arguments
     process_arguments "$@"
@@ -126,11 +133,26 @@ main() {
     # Fallback to defaults for optional arguments
     subscript=${subscript:-$default_subscript}
 
+    # Fail early if the input files are missing
+    if [[ ! -f "$param_file" ]]; then
+        echo "Error: Parameter file '$param_file' not found." >&2
+        exit 1
+    fi
+    if [[ ! -f "$subscript" ]]; then
+        echo "Error: Subscript '$subscript' not found." >&2
+        exit 1
+    fi
+
+    # The parameter file is copied into the run directory, so the job name and
+    # the launch command only use its base name (it may be given with a path)
+    local param_file_name
+    param_file_name=$(basename "$param_file")
+
     # Enhance job name with resource details if available
     if [[ -n "$job_name_input" && -n "$num_nodes" && -n "$num_mpi_tasks" ]]; then
         job_name="${job_name_input}-N${num_nodes}-MPI${num_mpi_tasks}"
     else
-        job_name=${job_name_input:-${param_file%.par}}
+        job_name=${job_name_input:-${param_file_name%.par}}
     fi
 
     # Export variables for child shells
@@ -144,9 +166,9 @@ main() {
     if [[ $HOSTNAME =~ login[1-4]\.frontera\.tacc\.utexas\.edu ]]; then
 
         if [[ "$executable_path" = /* ]]; then
-            export SUBMITJOBS_MPIRUN="ibrun $executable_path $param_file"
+            export SUBMITJOBS_MPIRUN="ibrun $executable_path $param_file_name"
         else
-            export SUBMITJOBS_MPIRUN="ibrun ../$executable_path $param_file"
+            export SUBMITJOBS_MPIRUN="ibrun ../$executable_path $param_file_name"
         fi
 
         # Submit jobs
@@ -157,9 +179,9 @@ main() {
             ${TACC_SYSTEM:-} == horizon ]]; then
 
         if [[ "$executable_path" = /* ]]; then
-            export SUBMITJOBS_MPIRUN="ibrun $executable_path $param_file"
+            export SUBMITJOBS_MPIRUN="ibrun $executable_path $param_file_name"
         else
-            export SUBMITJOBS_MPIRUN="ibrun ../$executable_path $param_file"
+            export SUBMITJOBS_MPIRUN="ibrun ../$executable_path $param_file_name"
         fi
 
         # Submit jobs
@@ -168,9 +190,9 @@ main() {
     elif [[ $HOSTNAME =~ login[0-9][0-9].frontier.olcf.ornl.gov ]]; then
 
         if [[ "$executable_path" = /* ]]; then
-            export SUBMITJOBS_MPIRUN="srun $executable_path $param_file"
+            export SUBMITJOBS_MPIRUN="srun $executable_path $param_file_name"
         else
-            export SUBMITJOBS_MPIRUN="srun ../$executable_path $param_file"
+            export SUBMITJOBS_MPIRUN="srun ../$executable_path $param_file_name"
         fi
 
         # Submit jobs
@@ -179,9 +201,9 @@ main() {
     elif [[ $HOSTNAME =~ green-prairies.cluster ]]; then
 
         if [[ "$executable_path" = /* ]]; then
-            export SUBMITJOBS_MPIRUN="srun --mpi=pmix $executable_path $param_file"
+            export SUBMITJOBS_MPIRUN="srun --mpi=pmix $executable_path $param_file_name"
         else
-            export SUBMITJOBS_MPIRUN="srun --mpi=pmix ../$executable_path $param_file"
+            export SUBMITJOBS_MPIRUN="srun --mpi=pmix ../$executable_path $param_file_name"
         fi
 
         # Submit jobs
@@ -196,9 +218,9 @@ main() {
         fi
 
         if [[ "$executable_path" = /* ]]; then
-            export SUBMITJOBS_MPIRUN="mpirun -np $num_mpi_tasks $executable_path $param_file"
+            export SUBMITJOBS_MPIRUN="mpirun -np $num_mpi_tasks $executable_path $param_file_name"
         else
-            export SUBMITJOBS_MPIRUN="mpirun -np $num_mpi_tasks ../$executable_path $param_file"
+            export SUBMITJOBS_MPIRUN="mpirun -np $num_mpi_tasks ../$executable_path $param_file_name"
         fi
 
         # Run jobs
@@ -206,8 +228,9 @@ main() {
 
     else
 
-        echo "Unknown host: $HOSTNAME"
-        echo "This host is not configured. Exiting."
+        echo "Error: Unknown host: $HOSTNAME" >&2
+        echo "This host is not configured. Exiting." >&2
+        exit 1
 
     fi
 }
