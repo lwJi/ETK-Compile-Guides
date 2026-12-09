@@ -1,0 +1,17 @@
+#!/bin/bash
+
+# Make one GPU visible to this MPI rank, then start the program.
+#
+# The Cactus flesh calls MPI_Init before CarpetX initializes AMReX, so AMReX
+# cannot select the GPU first (amrex::Gpu::SelectDeviceBeforeMPIInit returns
+# early once MPI is up). With all four GPUs visible, CUDA-aware MPI starts on
+# the default GPU on every rank and AMReX warns that this may slow it down.
+#
+# GPUs are taken in turn from the job's CUDA_VISIBLE_DEVICES list by node-local
+# rank, the rule AMReX itself uses. Ranks beyond the list share GPUs.
+
+local_rank=${OMPI_COMM_WORLD_LOCAL_RANK:?Open MPI local rank is missing; launch through ibrun or mpirun}
+IFS=, read -r -a gpus <<< "${CUDA_VISIBLE_DEVICES:-0,1,2,3}"
+
+export CUDA_VISIBLE_DEVICES=${gpus[local_rank % ${#gpus[@]}]}
+exec "$@"
