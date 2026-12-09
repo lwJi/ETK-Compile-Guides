@@ -1,0 +1,19 @@
+#!/bin/bash
+
+local_rank=${OMPI_COMM_WORLD_LOCAL_RANK:?Open MPI local rank is missing}
+IFS=, read -r -a visible_gpus <<< "${CUDA_VISIBLE_DEVICES-0,1,2,3}"
+
+# Respect an existing per-rank mask and select from the allocation's GPU list.
+if (( ${#visible_gpus[@]} == 1 )); then
+    gpu=${visible_gpus[0]}
+else
+    gpu=${visible_gpus[local_rank]}
+fi
+
+if [[ -z "$gpu" || "$gpu" == -1 ]]; then
+    echo "No CUDA device is available for local MPI rank $local_rank." >&2
+    exit 1
+fi
+
+export CUDA_VISIBLE_DEVICES="$gpu"
+exec "$@"

@@ -97,7 +97,7 @@ The executable is `$ETKPATH/Cactus/exe/cactus_etk_phdf5`. To resume a build afte
 
 ## Submit a GPU job
 
-From a simulation directory on `$SCRATCH` containing `params.par`, submit one job with four MPI ranks on a full GPU node and one rank per GPU. The job script loads the build modules, and `SubmitJobs` launches Cactus with TACC’s `ibrun`.
+From a simulation directory on `$SCRATCH` containing `params.par`, submit one job with four MPI ranks on a full GPU node and one rank per GPU. The job script loads the build modules and inserts `bind-horizon-gpu` into the `ibrun` command. The wrapper uses each Open MPI rank’s node-local index to make one GPU visible before Cactus initializes MPI.
 
 ```bash
 $ETKGUIDE/../SubmitScript/SubmitJobs -n 1 \
