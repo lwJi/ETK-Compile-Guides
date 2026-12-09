@@ -37,6 +37,15 @@ Horizon’s scratch filesystem is subject to purge. Keep a copy of source change
 
 ## Build AMReX, Silo, and Cactus
 
+Horizon has two build variants. They share the source tree and differ in the HDF5 library, so each has its own directory, executable, and job script.
+
+| Variant | Directory | Executable | Subscript |
+|---|---|---|---|
+| Serial HDF5 | `gcc-nvcc` | `cactus_etk` | `subscript-baremetal` |
+| Parallel HDF5 | `gcc-nvcc-phdf5` | `cactus_etk_phdf5` | `subscript-baremetal-phdf5` |
+
+Use the serial variant unless you need MPI-parallel HDF5 I/O. The steps below build the serial variant, and [Build with parallel HDF5](#build-with-parallel-hdf5) covers the other.
+
 Load Modules
 
 ```bash
