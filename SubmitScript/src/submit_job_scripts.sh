@@ -29,9 +29,20 @@ submit_job_slurm() {
         echo
         echo "Executing sbatch command:"
         execute_command $submit_command | tee "${job_name}.last-sbatch"
+        local sbatch_status=${PIPESTATUS[0]}
+
+        if [[ $sbatch_status -ne 0 ]]; then
+            echo "Error: sbatch failed (exit code $sbatch_status) for job $i of $num_jobs; stopping." >&2
+            exit 1
+        fi
 
         # Capture the last job ID from sbatch output
-        last_job_id=$(tail -n 1 "${job_name}.last-sbatch" | awk '{ print $NF }')
+        last_job_id=$(sed -n 's/^Submitted batch job \([0-9][0-9]*\).*/\1/p' "${job_name}.last-sbatch" | tail -n 1)
+
+        if [[ -z "$last_job_id" ]]; then
+            echo "Error: could not find a job ID in the sbatch output for job $i of $num_jobs; stopping." >&2
+            exit 1
+        fi
     done
 }
 

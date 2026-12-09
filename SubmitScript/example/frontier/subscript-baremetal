@@ -8,7 +8,7 @@
 #SBATCH --gpus-per-task=1
 #SBATCH --gpu-bind=closest
 
-source ${ETKGUIDE}/amd/Load-Module-CarpetX.sh
+source ${ETKGUIDE}/amd/Load-Module-CarpetX
 
 module list
 
