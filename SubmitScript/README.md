@@ -84,6 +84,23 @@ Subscripts that end in `create_and_organize_job_directory_and_launch_jobs "${SUB
 
 A `submitjobs_run` line without a launcher, as a short-lived version allowed, needs the launcher added as the first argument. Without any arguments `SubmitJobs` refuses the subscript. With only a wrapper it cannot tell, and the wrapper is taken as the launcher: `bind-horizon-gpu` then stops with an error, because the MPI rank is missing, but a wrapper without such a check runs the program without MPI.
 
+## Chains, output and dry runs
+
+`-n 3` starts three jobs, each one after the one before it has ended, however it ended (Slurm `afterany`). A job stopped by its wall time is therefore followed by one that can continue from the checkpoint. `-n 3:<job_id>` makes the first of them start after an existing job, and `-n 3:<job_id>:<job_id>` after several.
+
+`SubmitJobs` prints one job ID per line on stdout and everything else on stderr, so the IDs can be captured:
+
+```bash
+ids=$(SubmitJobs -n 3 -e cactus_etk -p params.par -s subscript)
+```
+
+`--dry-run` starts nothing and writes no files. It prints the commands that would start the jobs on stdout, one per line. A job that would wait for an earlier one of the same chain shows that one as `JOB1`, `JOB2`, ... The lines are for inspection, not for pasting into a shell: the job also needs the variables and functions that `SubmitJobs` exports.
+
+```
+sbatch -J params -o stdlog.%j -N 4 -n 32 subscript
+sbatch -J params -o stdlog.%j -N 4 -n 32 -d afterany:JOB1 subscript
+```
+
 ## Scheduler and launcher
 
 `SubmitJobs` has no list of machines. It picks the scheduler from what is installed where it is started, and prints it as `Scheduler` in the job configuration.
@@ -103,7 +120,11 @@ Launcher options go after the launcher. For example, `gp-slurm/subscript-baremet
 
 * on macOS without `sbatch`, the job runs in the foreground instead of being submitted
 
-* `-m` is required (`macos/subscript-baremetal` passes it to `mpirun -np`), `-n` must be `1` (no job chaining), and the scheduler-only options `-N`, `-t`, `-q`, `-a` are ignored
+* `-m` is required (`macos/subscript-baremetal` passes it to `mpirun -np`), and the scheduler-only options `-N`, `-t`, `-q`, `-a` are ignored
+
+* `-n 3` runs three times in a row. Unlike a Slurm chain it stops at the first run that fails. `-n 3:<job_id>` is an error, as there is no job to wait for
+
+* the job ID of a local run is the process ID of `SubmitJobs` and the position in the chain, e.g. `54122.1`
 
 * run e.g.
 
