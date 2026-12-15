@@ -67,15 +67,9 @@ use branch `macos` of fork `https://github.com/lwJi/ExternalLibraries-ADIOS2`
     export PATH="{path_to_ETK-Compile-Guides}/SubmitScript:$PATH"
     ```
 
-* Copy the example subscript next to your parameter file and adjust the environment setup if needed
-
-    ```bash
-    cp ${ETKGUIDE}/../SubmitScript/example/macos/subscript .
-    ```
-
 * Run in the foreground (no scheduler): `-m` sets `mpirun -np`, `-o` sets `OMP_NUM_THREADS`, and `-n` must be `1`
 
     ```bash
-    SubmitJobs -n 1 -e ${ETKPATH}/Cactus/exe/cactus_etk -p my.par -m 4 -o 2 -s subscript
+    SubmitJobs -n 1 -e ${ETKPATH}/Cactus/exe/cactus_etk -p my.par -m 4 -o 2 -s ${ETKGUIDE}/subscript-baremetal
     ```
 

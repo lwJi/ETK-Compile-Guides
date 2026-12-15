@@ -73,6 +73,7 @@ The per-machine workflow is then:
   - `Load-Module-CarpetX` — `module load …` + env exports; meant to be **sourced**
   - `Install-AMReX` — clones and builds AMReX with machine/compiler-specific flags
   - `<machine>.cfg` — Cactus option list (compilers, flags, library paths); the `VERSION =` line is a cache key — changing it forces a full reconfigure and rebuild
+- `<machine>/subscript-baremetal` — the machine's job script for `SubmitJobs` (`#SBATCH` defaults, module loads, launcher); "baremetal" means no container
 - `CompileScript/Compile-ETK` — generic build driver wrapping `gmake`
 - `ThornList/*.th` — Cactus component lists in GetComponents format, including machine-specific variants (`asterx-frontier.th`, `asterx-gp.th`)
 - `SubmitScript/` — `SubmitJobs` job-submission tool (Slurm, or a local foreground run on macOS; with Slurm job chaining via `-n <njobs>:<dependentID>`); see `SubmitScript/README.md`

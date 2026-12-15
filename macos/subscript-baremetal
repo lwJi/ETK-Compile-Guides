@@ -8,4 +8,4 @@
 # ------------------------------------------------------
 # Create a directory for the current run and launch jobs
 # ------------------------------------------------------
-submitjobs_run
+submitjobs_run mpirun -np "${SUBMITJOBS_MPI_TASKS:?Pass -m <mpi_tasks> to SubmitJobs.}"

@@ -1,9 +1,8 @@
 #!/bin/bash
 
-#SBATCH -p ?????           # Queue (partition) name
-#SBATCH -N 2               # Total # of nodes
-#SBATCH -n 64              # Total # of mpi tasks
-#SBATCH -t 00:30:00        # Run time (hh:mm:ss)
+#SBATCH -p gh-dev          # Queue (partition) name
+#SBATCH -t 00:10:00        # Run time (hh:mm:ss)
+#SBATCH -A PHY20010        # Project/Allocation name (req'd if you have more than 1)
 ##SBATCH --mail-type=all   # Send email at begin and end of job
 ##SBATCH --mail-user=your@email
 
@@ -12,12 +11,13 @@
 #export OMP_PROC_BIND=true
 #export OMP_PLACES=cores
 
-# Load the modules and the spack env the executable was built with
-source ${ETKGUIDE}/gcc/Load-Module-CarpetX
+# Load the modules the executable was built with. Change gcc13-nvcc to the
+# variant directory you compiled with.
+source "${ETKGUIDE:?Set ETKGUIDE to the Vista guide directory.}/gcc13-nvcc/Load-Module-CarpetX"
 
 module list
 
 # ------------------------------------------------------
 # Create a directory for the current run and launch jobs
 # ------------------------------------------------------
-submitjobs_run
+submitjobs_run ibrun

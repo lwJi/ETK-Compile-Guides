@@ -82,6 +82,18 @@
 
 * Same steps as `cray-20.0.0`
 
+## Submit a job with SubmitJobs
+
+* `${ETKGUIDE}/subscript-baremetal` is the job script for this machine. It sources `${ETKGUIDE}/amd/Load-Module-CarpetX` on the compute node; change `amd` to the variant you compiled with, and set the allocation in its `#SBATCH` lines.
+
+* Run the following to submit a job
+
+    ```bash
+    ${ETKGUIDE}/../SubmitScript/SubmitJobs -n 1 -e ${ETKPATH}/Cactus/exe/cactus_etk -p params.par -s ${ETKGUIDE}/subscript-baremetal
+    ```
+
+* See `SubmitScript/README.md` for the options and for what a subscript may set
+
 ## submit runs
 
 * please use the parfile and submit script in `example` to reproduce the error

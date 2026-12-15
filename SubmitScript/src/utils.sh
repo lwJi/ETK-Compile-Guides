@@ -30,19 +30,35 @@ claim_run_directory() {
 }
 export -f claim_run_directory
 
-# Claim a run directory, copy the parameter file into it, and run the given
-# launch command from inside it. Shared by submitjobs_run and the deprecated
-# entry point below.
-submitjobs_launch() {
+# Run side of SubmitJobs: a subscript calls this as its last line, with the MPI
+# launcher, its options and any per-rank wrapper as arguments, for example
+#   submitjobs_run ibrun "${ETKGUIDE}/bind-horizon-gpu"
+# The executable and the parameter file are added at the end. They come from
+# what SubmitJobs exported:
+#   SUBMITJOBS_JOBNAME          job name; run directories are <job name>_rNNNN
+#   SUBMITJOBS_PARFILE          parameter file, as given to -p
+#   SUBMITJOBS_EXE              executable, as an absolute path
+#   SUBMITJOBS_OMP_NUM_THREADS  value of -o, empty if it was not given
+#   SUBMITJOBS_MPI_TASKS        value of -m, empty if it was not given
+submitjobs_run() {
+    if [[ -z "$SUBMITJOBS_EXE" ]]; then
+        echo "Error: SUBMITJOBS_EXE is missing. Start the subscript through SubmitJobs."
+        exit 1
+    fi
+    if ! command -v "${1:-}" > /dev/null; then
+        echo "Error: MPI launcher '${1:-}' not found. Name it in the subscript, e.g. submitjobs_run srun"
+        exit 1
+    fi
+
+    # The parameter file is copied into the run directory: use its base name
+    set -- ${SUBMITJOBS_OMP_NUM_THREADS:+env OMP_NUM_THREADS="$SUBMITJOBS_OMP_NUM_THREADS"} \
+        "$@" "$SUBMITJOBS_EXE" "$(basename "$SUBMITJOBS_PARFILE")"
+
     # Under Slurm the scheduler sets the job ID; a local run sets its own
     local job_id=${SLURM_JOB_ID:-${SUBMITJOBS_JOBID:-}}
 
     if [[ -z "$SUBMITJOBS_PARFILE" || -z "$SUBMITJOBS_JOBNAME" || -z "$job_id" ]]; then
         echo "Error: SUBMITJOBS_PARFILE, SUBMITJOBS_JOBNAME or the job ID is missing. Start the subscript through SubmitJobs."
-        exit 1
-    fi
-    if [[ $# -eq 0 ]]; then
-        echo "Error: No launch command. Start the subscript through SubmitJobs."
         exit 1
     fi
 
@@ -74,36 +90,4 @@ submitjobs_launch() {
         echo "Job Ended at $(date)"
     )
 }
-export -f submitjobs_launch
-
-# Run side of SubmitJobs: a subscript calls this as its last line. Arguments, if
-# any, go between the launcher and the executable: a wrapper that runs in front
-# of the executable on every rank, or extra launcher options. Everything else
-# comes from what SubmitJobs exported:
-#   SUBMITJOBS_JOBNAME          job name; run directories are <job name>_rNNNN
-#   SUBMITJOBS_PARFILE          parameter file, as given to -p
-#   SUBMITJOBS_EXE              executable, as an absolute path
-#   SUBMITJOBS_LAUNCHER         MPI launch command, split on spaces; sets
-#                               OMP_NUM_THREADS if -o was given
-submitjobs_run() {
-    if [[ -z "$SUBMITJOBS_EXE" ]]; then
-        echo "Error: SUBMITJOBS_EXE is missing. Start the subscript through SubmitJobs."
-        exit 1
-    fi
-
-    # The parameter file is copied into the run directory, so launch with its
-    # base name. SUBMITJOBS_LAUNCHER is left unquoted to split it into words.
-    submitjobs_launch $SUBMITJOBS_LAUNCHER "$@" "$SUBMITJOBS_EXE" "$(basename "$SUBMITJOBS_PARFILE")"
-}
 export -f submitjobs_run
-
-# Deprecated: the entry point subscripts called before submitjobs_run, with the
-# parameter file, the job name and the job ID as arguments. The first two are
-# still honored, so a subscript that passes its own job name keeps working; the
-# job ID is found by submitjobs_launch. It still runs the flat SUBMITJOBS_MPIRUN
-# string, so a subscript that edits that string keeps working too.
-create_and_organize_job_directory_and_launch_jobs() {
-    local SUBMITJOBS_PARFILE=$1 SUBMITJOBS_JOBNAME=$2
-    submitjobs_launch $SUBMITJOBS_MPIRUN
-}
-export -f create_and_organize_job_directory_and_launch_jobs

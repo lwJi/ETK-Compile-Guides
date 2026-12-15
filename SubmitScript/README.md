@@ -17,11 +17,11 @@
             SubmitJobs -n <num_jobs> -e <executable> -p <param_file> -N <nodes> -m <mpi_tasks> -o <omp_threads> -t <wall_time> -q <queue> -a <allocation> [-j <job_name>]
             ```
 
-        * without `-s`, `./subscript-baremetal` is used if it exists in the current directory, otherwise the `subscript-baremetal` shipped next to `SubmitJobs`
+        * without `-s`, `./subscript-baremetal` is used if it exists in the current directory, otherwise `${ETKGUIDE}/subscript-baremetal`
 
     - specify parameters through a SubScript
 
-        * copy example `subscript` to your simulation directory
+        * each machine directory ships one, e.g. `frontera/subscript-baremetal` or `vista/subscript-baremetal` (`${ETKGUIDE}/subscript-baremetal` once `ETKGUIDE` is set); use it in place with `-s`, or copy it to your simulation directory
 
         * modify the parameters accordingly
 
@@ -51,45 +51,68 @@ for example `-j BNS-N4-MPI32`.
 
 ## Writing a subscript
 
-A subscript is an ordinary job script: `#SBATCH` defaults at the top, then module loads and environment setup, then one last line that starts the run.
+A subscript is an ordinary job script: `#SBATCH` defaults at the top, then module loads and environment setup, then one last line that starts the run with the MPI launcher of the machine. `SubmitJobs` refuses a subscript without such a line, before anything is submitted. The line has to be in the subscript itself, not in a file it sources.
 
 ```bash
-submitjobs_run
+submitjobs_run ibrun
 ```
 
-`submitjobs_run` needs no arguments. It creates the next run directory `<job_name>_rNNNN`, copies the parameter file into it, and launches the executable from inside it, with output in `stdout.txt` and `stderr.txt`. It reads these variables, which `SubmitJobs` exports into the job:
+`submitjobs_run` creates the next run directory `<job_name>_rNNNN`, copies the parameter file into it, and launches the executable from inside it, with output in `stdout.txt` and `stderr.txt`. It reads these variables, which `SubmitJobs` exports into the job:
 
 | Variable | Meaning |
 |---|---|
 | `SUBMITJOBS_JOBNAME` | job name, from `-j` or the parameter file name |
 | `SUBMITJOBS_PARFILE` | parameter file, as given to `-p` |
 | `SUBMITJOBS_EXE` | executable from `-e`, as an absolute path |
-| `SUBMITJOBS_LAUNCHER` | MPI launch command for this machine, for example `ibrun` or `srun --mpi=pmix`; with `-o 8` it becomes `env OMP_NUM_THREADS=8 ibrun` |
+| `SUBMITJOBS_OMP_NUM_THREADS` | value of `-o`, empty if it was not given |
+| `SUBMITJOBS_MPI_TASKS` | value of `-m`, empty if it was not given; `macos/subscript-baremetal` uses it for `mpirun -np` |
 
-The launch command is `$SUBMITJOBS_LAUNCHER [arguments] $SUBMITJOBS_EXE <parameter file>`. The launcher is split on spaces; everything else is passed on unchanged.
-
-Arguments to `submitjobs_run` go between the launcher and the executable. For example, `horizon/subscript-baremetal` passes a wrapper that runs in front of the executable on every rank:
+The launch command is `<arguments> $SUBMITJOBS_EXE <parameter file>`, with `env OMP_NUM_THREADS=<value>` in front if `-o` was given. The arguments are the launcher, then any launcher options, then any wrapper, and are passed on unchanged. For example, `horizon/subscript-baremetal` adds a wrapper that runs in front of the executable on every rank:
 
 ```bash
-submitjobs_run "${ETKGUIDE}/bind-horizon-gpu"
+submitjobs_run ibrun "${ETKGUIDE}/bind-horizon-gpu"
 ```
 
 Command-line options win over the subscript. `-N`, `-m`, `-t`, `-q` and `-a` override the `#SBATCH` lines, and `-o` overrides an `OMP_NUM_THREADS` set in the subscript, so the subscript's value acts as the default. Write that default as `export OMP_NUM_THREADS="${OMP_NUM_THREADS:-1}"`: the subscript then sees the `-o` value too, which matters if it uses `OMP_NUM_THREADS` itself, for example in a launcher option passed to `submitjobs_run`.
 
-Subscripts written for the earlier interface, ending in `create_and_organize_job_directory_and_launch_jobs "${SUBMITJOBS_PARFILE}" ...`, still work. That function is deprecated; it runs the `SUBMITJOBS_MPIRUN` string as before, so there a fixed `OMP_NUM_THREADS` in the subscript still wins over `-o`. When switching to `submitjobs_run`, drop the old arguments: they would be taken as part of the launch command. Also remove any `export SUBMITJOBS_MPIRUN=...` line and pass the wrapper to `submitjobs_run` instead: it ignores `SUBMITJOBS_MPIRUN`, so a wrapper added there, such as the Horizon GPU binder, would be dropped without an error.
+### Updating an old subscript
 
-## macOS (no scheduler)
+Subscripts that end in `create_and_organize_job_directory_and_launch_jobs "${SUBMITJOBS_PARFILE}" ...` do not name a launcher, so `SubmitJobs` refuses to submit them. To update one:
 
-* macOS is detected via `$OSTYPE` (a Mac's `$HOSTNAME` is not stable), and the job runs in the foreground with `mpirun` instead of being submitted to a scheduler
+* replace that line, including its arguments, with `submitjobs_run <launcher>`, using the launcher in your machine's `subscript-baremetal`; on Green Prairies that is `srun --mpi=pmix`
+* remove any `export SUBMITJOBS_MPIRUN=...` line. If it added a wrapper, pass the wrapper after the launcher. On Horizon: `submitjobs_run ibrun "${ETKGUIDE}/bind-horizon-gpu"`
 
-* `-m` is required (mapped to `mpirun -np`), `-n` must be `1` (no job chaining), and the scheduler-only options `-N`, `-t`, `-q`, `-a` are ignored
+A `submitjobs_run` line without a launcher, as a short-lived version allowed, needs the launcher added as the first argument. Without any arguments `SubmitJobs` refuses the subscript. With only a wrapper it cannot tell, and the wrapper is taken as the launcher: `bind-horizon-gpu` then stops with an error, because the MPI rank is missing, but a wrapper without such a check runs the program without MPI.
 
-* copy `example/macos/subscript` next to your parameter file, then run e.g.
+## Scheduler and launcher
+
+`SubmitJobs` has no list of machines. It picks the scheduler from what is installed where it is started, and prints it as `Scheduler` in the job configuration.
+
+| Found on the `PATH` | Scheduler |
+|---|---|
+| `sbatch` | Slurm |
+| no `sbatch`, on macOS | none, run in the foreground |
+
+Anywhere else without `sbatch`, `SubmitJobs` stops with an error. It does not run locally there, because the host may be a login node.
+
+The MPI launcher is named by the subscript, as the first argument to `submitjobs_run`: `ibrun` on TACC machines, `srun` on other Slurm machines, `mpirun` on macOS. If the launcher is missing or is not found when the job runs, the job stops with an error. The actual launch command is printed in the job log as `MPIRUN`.
+
+Launcher options go after the launcher. For example, `gp-slurm/subscript-baremetal` ends with `submitjobs_run srun --mpi=pmix`.
+
+## Local runs (macOS)
+
+* on macOS without `sbatch`, the job runs in the foreground instead of being submitted
+
+* `-m` is required (`macos/subscript-baremetal` passes it to `mpirun -np`), `-n` must be `1` (no job chaining), and the scheduler-only options `-N`, `-t`, `-q`, `-a` are ignored
+
+* run e.g.
 
     ```
-    SubmitJobs -n 1 -e cactus_etk -p params.par -m 4 -o 2 -s subscript
+    SubmitJobs -n 1 -e cactus_etk -p params.par -m 4 -o 2 -s ${ETKGUIDE}/subscript-baremetal
     ```
 
-## Add configs for a new machine
+## Add a new machine
 
-* add a new `elif` branch in the `detect_machine` function of `SubmitJobs`, setting `scheduler` (`slurm` or `local`) and `launcher` (the MPI launch command)
+* no change to `SubmitJobs` is needed
+
+* add `<machine>/subscript-baremetal` next to the machine's build files: `#SBATCH` defaults, `source ${ETKGUIDE}/<variant>/Load-Module-CarpetX`, any environment workarounds, and `submitjobs_run <launcher> [launcher options] [wrapper]` as the last line
