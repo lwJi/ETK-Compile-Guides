@@ -94,11 +94,11 @@ A `submitjobs_run` line without a launcher, as a short-lived version allowed, ne
 ids=$(SubmitJobs -n 3 -e cactus_etk -p params.par -s subscript)
 ```
 
-`--dry-run` starts nothing and writes no files. It prints the commands that would start the jobs on stdout, one per line. A job that would wait for an earlier one of the same chain shows that one as `<job 1>`, `<job 2>`, ...:
+`--dry-run` starts nothing and writes no files. It prints the commands that would start the jobs on stdout, one per line. A job that would wait for an earlier one of the same chain shows that one as `JOB1`, `JOB2`, ...:
 
 ```
 sbatch -J params -o stdlog.%j -N 4 -n 32 subscript
-sbatch -J params -o stdlog.%j -N 4 -n 32 -d afterany:<job 1> subscript
+sbatch -J params -o stdlog.%j -N 4 -n 32 -d afterany:JOB1 subscript
 ```
 
 ## Scheduler and launcher
