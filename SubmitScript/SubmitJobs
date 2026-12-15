@@ -109,10 +109,6 @@ pick_scheduler() {
         scheduler=slurm
     elif [[ $OSTYPE == darwin* ]]; then
         # No scheduler on macOS: run in the foreground
-        if [[ -z "$num_mpi_tasks" ]]; then
-            echo "Error: -m <num_mpi_tasks> is required on macOS (used for mpirun -np)." >&2
-            exit 1
-        fi
         scheduler=local
     else
         # Do not run locally: this may be a login node
@@ -162,6 +158,13 @@ main() {
         echo "Error: Subscript '$subscript' not found." >&2
         exit 1
     fi
+    # Subscripts for the interface before submitjobs_run do not name a launcher
+    if grep -q '^[[:space:]]*create_and_organize_job_directory_and_launch_jobs' "$subscript"; then
+        echo "Error: Subscript '$subscript' uses the removed create_and_organize_job_directory_and_launch_jobs." >&2
+        echo "End it with 'submitjobs_run <launcher> [options] [wrapper]' instead. See \"Updating an old subscript\" in" >&2
+        echo "$(dirname "$(realpath "$0")")/README.md" >&2
+        exit 1
+    fi
 
     # The parameter file is copied into the run directory, so the job name and
     # the launch command only use its base name (it may be given with a path)
@@ -190,19 +193,6 @@ main() {
         export SUBMITJOBS_EXE="$executable_path"
     else
         export SUBMITJOBS_EXE="$PWD/$executable_path"
-    fi
-
-    # Deprecated: the whole launch command as one string, relative to the run
-    # directory, for subscripts that still call
-    # create_and_organize_job_directory_and_launch_jobs. Those do not name a
-    # launcher, so guess it from what is installed here.
-    local launcher=srun
-    command -v ibrun > /dev/null && launcher=ibrun
-    [[ $scheduler == local ]] && launcher="mpirun -np $num_mpi_tasks"
-    if [[ "$executable_path" = /* ]]; then
-        export SUBMITJOBS_MPIRUN="$launcher $executable_path $param_file_name"
-    else
-        export SUBMITJOBS_MPIRUN="$launcher ../$executable_path $param_file_name"
     fi
 
     # Submit jobs (or run in the foreground when there is no scheduler)

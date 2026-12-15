@@ -40,7 +40,7 @@
 
 ## Submit a job with SubmitJobs
 
-* `${ETKGUIDE}/subscript-baremetal` is the job script for this machine. It sources `${ETKGUIDE}/gcc/Load-Module-CarpetX`, which also sets `SLURM_MPI_TYPE=pmix` so that `srun` launches as with `--mpi=pmix`. Fill in the partition in its `#SBATCH -p` line first; it is a placeholder.
+* `${ETKGUIDE}/subscript-baremetal` is the job script for this machine. It sources `${ETKGUIDE}/gcc/Load-Module-CarpetX` and launches with `srun --mpi=pmix`. Fill in the partition in its `#SBATCH -p` line first; it is a placeholder.
 
 * Run the following to submit a job
 
