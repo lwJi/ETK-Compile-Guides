@@ -57,7 +57,7 @@ A subscript is an ordinary job script: `#SBATCH` defaults at the top, then modul
 submitjobs_run
 ```
 
-`submitjobs_run` takes no arguments. It creates the next run directory `<job_name>_rNNNN`, copies the parameter file into it, and launches the executable from inside it, with output in `stdout.txt` and `stderr.txt`. It reads these variables, which `SubmitJobs` exports into the job:
+`submitjobs_run` needs no arguments. It creates the next run directory `<job_name>_rNNNN`, copies the parameter file into it, and launches the executable from inside it, with output in `stdout.txt` and `stderr.txt`. It reads these variables, which `SubmitJobs` exports into the job:
 
 | Variable | Meaning |
 |---|---|
@@ -67,18 +67,17 @@ submitjobs_run
 | `SUBMITJOBS_LAUNCHER` | MPI launch command for this machine, for example `ibrun` or `srun --mpi=pmix` |
 | `SUBMITJOBS_OMP_NUM_THREADS` | value of `-o`, empty if not given |
 
-The launch command is `$SUBMITJOBS_LAUNCHER $SUBMITJOBS_EXE <parameter file>`. The launcher is split on spaces; the executable and the parameter file are not.
+The launch command is `$SUBMITJOBS_LAUNCHER [arguments] $SUBMITJOBS_EXE <parameter file>`. The launcher is split on spaces; everything else is passed on unchanged.
 
-A subscript may change `SUBMITJOBS_LAUNCHER` before the last line. For example, `horizon/subscript-baremetal` appends a wrapper that runs in front of the executable on every rank:
+Arguments to `submitjobs_run` go between the launcher and the executable. For example, `horizon/subscript-baremetal` passes a wrapper that runs in front of the executable on every rank:
 
 ```bash
-SUBMITJOBS_LAUNCHER="${SUBMITJOBS_LAUNCHER} ${ETKGUIDE}/bind-horizon-gpu"
-submitjobs_run
+submitjobs_run "${ETKGUIDE}/bind-horizon-gpu"
 ```
 
 Command-line options win over the subscript. `-N`, `-m`, `-t`, `-q` and `-a` override the `#SBATCH` lines, and `-o` overrides an `OMP_NUM_THREADS` set in the subscript, so the subscript's value acts as the default.
 
-Subscripts written for the earlier interface, ending in `create_and_organize_job_directory_and_launch_jobs "${SUBMITJOBS_PARFILE}" ...`, still work. That function is deprecated: it ignores its arguments and runs the `SUBMITJOBS_MPIRUN` string as before.
+Subscripts written for the earlier interface, ending in `create_and_organize_job_directory_and_launch_jobs "${SUBMITJOBS_PARFILE}" ...`, still work. That function is deprecated; it runs the `SUBMITJOBS_MPIRUN` string as before. When switching to `submitjobs_run`, drop the old arguments: they would be taken as part of the launch command.
 
 ## macOS (no scheduler)
 
