@@ -36,7 +36,7 @@ display_usage() {
     echo "    -a  Allocation name"
     echo ""
     echo "Additional Options:"
-    echo "  -j  Job name (default: based on parameter file name)"
+    echo "  -j  Exact job name (defaults to the parameter file name without .par)"
     echo "  -h  Display this help message"
     echo ""
     echo "Examples:"
@@ -148,12 +148,7 @@ main() {
     local param_file_name
     param_file_name=$(basename "$param_file")
 
-    # Enhance job name with resource details if available
-    if [[ -n "$job_name_input" && -n "$num_nodes" && -n "$num_mpi_tasks" ]]; then
-        job_name="${job_name_input}-N${num_nodes}-MPI${num_mpi_tasks}"
-    else
-        job_name=${job_name_input:-${param_file_name%.par}}
-    fi
+    job_name=${job_name_input:-${param_file_name%.par}}
 
     # Export variables for child shells
     export SUBMITJOBS_JOBNAME="$job_name"

@@ -38,6 +38,17 @@
     ```
 
 
+## Job names
+
+`-j` sets the exact job name. For example, `-j BNS -N 4 -m 32` uses `BNS`,
+creates run directories starting at `BNS_r0000`, and records the latest
+Slurm submission in `BNS.last-sbatch`. Without `-j`, the name defaults to
+the parameter file's basename without the `.par` suffix.
+
+Use distinct names for independent jobs running concurrently in the same
+directory. For scaling studies, include the resources explicitly if desired,
+for example `-j BNS-N4-MPI32`.
+
 ## macOS (no scheduler)
 
 * macOS is detected via `$OSTYPE` (a Mac's `$HOSTNAME` is not stable), and the job runs in the foreground with `mpirun` instead of being submitted to a scheduler
