@@ -12,7 +12,6 @@ submit_job_slurm() {
                                      -o stdlog.%j"
 
         # Add resource-specific arguments if provided
-        [[ -n "$num_omp_threads" ]] && export OMP_NUM_THREADS=$num_omp_threads
         [[ -n "$num_nodes" ]] && submit_command+=" -N $num_nodes"
         [[ -n "$num_mpi_tasks" ]] && submit_command+=" -n $num_mpi_tasks"
         [[ -n "$wall_time" ]] && submit_command+=" -t $wall_time"
@@ -65,8 +64,6 @@ submit_job_local() {
     [[ -n "$wall_time" ]] && echo "Note: -t (wall time) is ignored for local runs."
     [[ -n "$queue_name" ]] && echo "Note: -q (queue) is ignored for local runs."
     [[ -n "$allocation_name" ]] && echo "Note: -a (allocation) is ignored for local runs."
-
-    [[ -n "$num_omp_threads" ]] && export OMP_NUM_THREADS=$num_omp_threads
 
     # Use the PID as the job ID and mirror the scheduler's stdout file
     export SUBMITJOBS_JOBID=$$

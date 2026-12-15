@@ -49,6 +49,37 @@ Use distinct names for independent jobs running concurrently in the same
 directory. For scaling studies, include the resources explicitly if desired,
 for example `-j BNS-N4-MPI32`.
 
+## Writing a subscript
+
+A subscript is an ordinary job script: `#SBATCH` defaults at the top, then module loads and environment setup, then one last line that starts the run.
+
+```bash
+submitjobs_run
+```
+
+`submitjobs_run` takes no arguments. It creates the next run directory `<job_name>_rNNNN`, copies the parameter file into it, and launches the executable from inside it, with output in `stdout.txt` and `stderr.txt`. It reads these variables, which `SubmitJobs` exports into the job:
+
+| Variable | Meaning |
+|---|---|
+| `SUBMITJOBS_JOBNAME` | job name, from `-j` or the parameter file name |
+| `SUBMITJOBS_PARFILE` | parameter file, as given to `-p` |
+| `SUBMITJOBS_EXE` | executable from `-e`, as an absolute path |
+| `SUBMITJOBS_LAUNCHER` | MPI launch command for this machine, for example `ibrun` or `srun --mpi=pmix` |
+| `SUBMITJOBS_OMP_NUM_THREADS` | value of `-o`, empty if not given |
+
+The launch command is `$SUBMITJOBS_LAUNCHER $SUBMITJOBS_EXE <parameter file>`. The launcher is split on spaces; the executable and the parameter file are not.
+
+A subscript may change `SUBMITJOBS_LAUNCHER` before the last line. For example, `horizon/subscript-baremetal` appends a wrapper that runs in front of the executable on every rank:
+
+```bash
+SUBMITJOBS_LAUNCHER="${SUBMITJOBS_LAUNCHER} ${ETKGUIDE}/bind-horizon-gpu"
+submitjobs_run
+```
+
+Command-line options win over the subscript. `-N`, `-m`, `-t`, `-q` and `-a` override the `#SBATCH` lines, and `-o` overrides an `OMP_NUM_THREADS` set in the subscript, so the subscript's value acts as the default.
+
+Subscripts written for the earlier interface, ending in `create_and_organize_job_directory_and_launch_jobs "${SUBMITJOBS_PARFILE}" ...`, still work. That function is deprecated: it ignores its arguments and runs the `SUBMITJOBS_MPIRUN` string as before.
+
 ## macOS (no scheduler)
 
 * macOS is detected via `$OSTYPE` (a Mac's `$HOSTNAME` is not stable), and the job runs in the foreground with `mpirun` instead of being submitted to a scheduler

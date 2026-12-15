@@ -187,10 +187,6 @@ main() {
 
     job_name=${job_name_input:-${param_file_name%.par}}
 
-    # Export variables for child shells
-    export SUBMITJOBS_JOBNAME="$job_name"
-    export SUBMITJOBS_PARFILE="$param_file"
-
     # Display the job configuration
     display_job_config
 
@@ -198,8 +194,23 @@ main() {
     local scheduler launcher
     detect_machine
 
-    # The job runs from inside its run directory, one level below this one,
-    # so a relative executable path needs a leading ../
+    # What the job needs to know, read by submitjobs_run (src/utils.sh) when
+    # the subscript calls it. The job runs from inside its run directory, so
+    # the executable is passed as an absolute path. The -o value is always
+    # exported, empty when not given, so a stale one cannot leak in.
+    export SUBMITJOBS_JOBNAME="$job_name"
+    export SUBMITJOBS_PARFILE="$param_file"
+    export SUBMITJOBS_LAUNCHER="$launcher"
+    export SUBMITJOBS_OMP_NUM_THREADS="$num_omp_threads"
+    if [[ "$executable_path" = /* ]]; then
+        export SUBMITJOBS_EXE="$executable_path"
+    else
+        export SUBMITJOBS_EXE="$PWD/$executable_path"
+    fi
+
+    # Deprecated: the whole launch command as one string, relative to the run
+    # directory, for subscripts that still call
+    # create_and_organize_job_directory_and_launch_jobs
     if [[ "$executable_path" = /* ]]; then
         export SUBMITJOBS_MPIRUN="$launcher $executable_path $param_file_name"
     else
