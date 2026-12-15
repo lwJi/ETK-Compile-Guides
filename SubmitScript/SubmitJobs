@@ -17,17 +17,18 @@ source $(dirname "$(realpath "$0")")/src/submit_job_scripts.sh
 
 # Help message
 display_usage() {
-    echo "Usage: $0 -n <num_jobs:dependent_job_id> -e <executable_path> -p <param_file> [options]"
+    echo "Usage: $0 -n <num_jobs>[:<job_id>] -e <executable_path> -p <param_file> [options]"
     echo ""
     echo "Required Arguments:"
-    echo "  -n  Number of jobs and dependent job ID (njobs:dependentID)"
+    echo "  -n  Number of jobs to chain, each starting after the one before it."
+    echo "      With :<job_id> the first one starts after that existing job."
     echo "  -e  Path to the executable"
     echo "  -p  Path to the parameter file"
     echo ""
     echo "Optional Arguments:"
     echo "  -s  Subscript (default: ./subscript-baremetal if present, otherwise the"
     echo "      \${ETKGUIDE}/subscript-baremetal of this machine)"
-    echo "  OR provide all of the following:"
+    echo "  Resource options, which override the #SBATCH lines of the subscript:"
     echo "    -N  Number of nodes"
     echo "    -m  Number of MPI tasks"
     echo "    -o  Number of OpenMP threads"
@@ -37,7 +38,12 @@ display_usage() {
     echo ""
     echo "Additional Options:"
     echo "  -j  Exact job name (defaults to the parameter file name without .par)"
+    echo "  --dry-run  Print the commands that would start the jobs; start nothing"
     echo "  -h  Display this help message"
+    echo ""
+    echo "Output:"
+    echo "  stdout has one job ID per line (with --dry-run, one command per line)."
+    echo "  Everything else is printed on stderr."
     echo ""
     echo "Examples:"
     echo "  $0 -n 5 -e /path/to/executable -p params.par -s MySubscript"
@@ -53,6 +59,8 @@ process_arguments() {
         case "$arg" in
             --help)
                 display_usage; exit 0 ;;
+            --dry-run)
+                dry_run=yes ;;
             *)
                 args+=("$arg") ;;
         esac
@@ -76,8 +84,8 @@ process_arguments() {
             s) subscript="$OPTARG" ;;
             j) job_name_input="$OPTARG" ;;
             h) display_usage; exit 0 ;;
-            :) echo "Error: Option -$OPTARG requires an argument." >&2; display_usage; exit 1 ;;
-            \?) echo "Error: Invalid option -$OPTARG" >&2; display_usage; exit 1 ;;
+            :) echo "Error: Option -$OPTARG requires an argument." >&2; display_usage >&2; exit 1 ;;
+            \?) echo "Error: Invalid option -$OPTARG" >&2; display_usage >&2; exit 1 ;;
         esac
     done
 }
@@ -102,14 +110,28 @@ display_job_config() {
     echo "Scheduler:       ${scheduler:-N/A}"
 }
 
-# Pick the scheduler: submit_job_<scheduler> is called. The MPI launcher is not
-# picked here; the subscript names it when it calls submitjobs_run.
+# Pick the scheduler; its backend is in src/submit_job_scripts.sh. The MPI
+# launcher is not picked here; the subscript names it when it calls
+# submitjobs_run.
 pick_scheduler() {
     if command -v sbatch > /dev/null; then
         scheduler=slurm
     elif [[ $OSTYPE == darwin* ]]; then
         # No scheduler on macOS: run in the foreground
         scheduler=local
+
+        # A chain of local runs is just one run after another, but there is
+        # no existing job to wait for
+        if [[ -n "$dependent_job_id" ]]; then
+            echo "Error: -n $num_jobs:$dependent_job_id names a job to start after, which a local run cannot do." >&2
+            exit 1
+        fi
+
+        # Scheduler-only options have no effect locally
+        [[ -n "$num_nodes" ]] && echo "Note: -N (nodes) is ignored for local runs." >&2
+        [[ -n "$wall_time" ]] && echo "Note: -t (wall time) is ignored for local runs." >&2
+        [[ -n "$queue_name" ]] && echo "Note: -q (queue) is ignored for local runs." >&2
+        [[ -n "$allocation_name" ]] && echo "Note: -a (allocation) is ignored for local runs." >&2
     else
         # Do not run locally: this may be a login node
         echo "Error: sbatch not found. SubmitJobs supports Slurm, and local runs on macOS." >&2
@@ -138,13 +160,16 @@ main() {
     # Ensure required arguments are provided
     if [[ -z "$num_jobs_dependent_job_id" || -z "$executable_path" || -z "$param_file" ]]; then
         echo "Error: Missing required arguments." >&2
-        display_usage
+        display_usage >&2
         exit 1
     fi
 
-    # Parse input arguments
-    num_jobs=$(echo "$num_jobs_dependent_job_id" | awk -F: '{ print $1 }')
-    dependent_job_id=$(echo "$num_jobs_dependent_job_id" | awk -F: '{ print $2 }')
+    # Split -n into the number of jobs and the job the first one starts after
+    IFS=: read -r num_jobs dependent_job_id <<< "$num_jobs_dependent_job_id"
+    if [[ ! "$num_jobs" =~ ^[1-9][0-9]*$ ]]; then
+        echo "Error: -n needs a number of jobs of 1 or more, got '$num_jobs'." >&2
+        exit 1
+    fi
 
     # Fallback to defaults for optional arguments
     subscript=${subscript:-$default_subscript}
@@ -178,8 +203,10 @@ main() {
     local scheduler
     pick_scheduler
 
-    # Display the job configuration
-    display_job_config
+    # Display the job configuration, on stderr like everything that is not
+    # the result (see src/submit_job_scripts.sh)
+    display_job_config >&2
+    [[ -n "$dry_run" ]] && echo "Dry run: nothing is submitted or run." >&2
 
     # What the job needs to know, read by submitjobs_run (src/utils.sh) when
     # the subscript calls it. The job runs from inside its run directory, so
@@ -197,8 +224,8 @@ main() {
         export SUBMITJOBS_EXE="$PWD/$executable_path"
     fi
 
-    # Submit jobs (or run in the foreground when there is no scheduler)
-    "submit_job_$scheduler"
+    # Submit the jobs (or run them in the foreground when there is no scheduler)
+    submit_chain
 }
 
 # Entry point

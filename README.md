@@ -76,7 +76,7 @@ The per-machine workflow is then:
 - `<machine>/subscript-baremetal` — the machine's job script for `SubmitJobs` (`#SBATCH` defaults, module loads, launcher); "baremetal" means no container
 - `CompileScript/Compile-ETK` — generic build driver wrapping `gmake`
 - `ThornList/*.th` — Cactus component lists in GetComponents format, including machine-specific variants (`asterx-frontier.th`, `asterx-gp.th`)
-- `SubmitScript/` — `SubmitJobs` job-submission tool (Slurm, or a local foreground run on macOS; with Slurm job chaining via `-n <njobs>:<dependentID>`); see `SubmitScript/README.md`
+- `SubmitScript/` — `SubmitJobs` job-submission tool (Slurm, or a local foreground run on macOS; with job chaining via `-n <njobs>:<dependentID>` and a `--dry-run`); see `SubmitScript/README.md`
 
 ## `gmake` options
 
