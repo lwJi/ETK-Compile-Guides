@@ -101,6 +101,43 @@ display_job_config() {
     echo "Job name:        ${job_name:-N/A}"
 }
 
+# Machine table: set the scheduler (submit_job_<scheduler> is called) and the
+# MPI launcher for this host. To add a machine, add an `elif` branch here.
+detect_machine() {
+    if [[ $HOSTNAME =~ login[1-4]\.frontera\.tacc\.utexas\.edu ]]; then
+        scheduler=slurm
+        launcher="ibrun"
+
+    elif [[ $HOSTNAME =~ login[1-4]\.vista\.tacc\.utexas\.edu ||
+            $HOSTNAME =~ ^login[0-9]+\.horizon\.tacc\.utexas\.edu$ ||
+            ${TACC_SYSTEM:-} == horizon ]]; then
+        scheduler=slurm
+        launcher="ibrun"
+
+    elif [[ $HOSTNAME =~ login[0-9][0-9].frontier.olcf.ornl.gov ]]; then
+        scheduler=slurm
+        launcher="srun"
+
+    elif [[ $HOSTNAME =~ green-prairies.cluster ]]; then
+        scheduler=slurm
+        launcher="srun --mpi=pmix"
+
+    elif [[ $OSTYPE == darwin* ]]; then
+        # No scheduler on macOS: run in the foreground with mpirun
+        if [[ -z "$num_mpi_tasks" ]]; then
+            echo "Error: -m <num_mpi_tasks> is required on macOS (used for mpirun -np)." >&2
+            exit 1
+        fi
+        scheduler=local
+        launcher="mpirun -np $num_mpi_tasks"
+
+    else
+        echo "Error: Unknown host: $HOSTNAME" >&2
+        echo "This host is not configured. Exiting." >&2
+        exit 1
+    fi
+}
+
 # -------------
 # Main Function
 # -------------
@@ -157,77 +194,20 @@ main() {
     # Display the job configuration
     display_job_config
 
-    # Determine host-specific behavior
-    if [[ $HOSTNAME =~ login[1-4]\.frontera\.tacc\.utexas\.edu ]]; then
+    # Pick the scheduler and the MPI launcher for this host
+    local scheduler launcher
+    detect_machine
 
-        if [[ "$executable_path" = /* ]]; then
-            export SUBMITJOBS_MPIRUN="ibrun $executable_path $param_file_name"
-        else
-            export SUBMITJOBS_MPIRUN="ibrun ../$executable_path $param_file_name"
-        fi
-
-        # Submit jobs
-        submit_job_slurm
-
-    elif [[ $HOSTNAME =~ login[1-4]\.vista\.tacc\.utexas\.edu ||
-            $HOSTNAME =~ ^login[0-9]+\.horizon\.tacc\.utexas\.edu$ ||
-            ${TACC_SYSTEM:-} == horizon ]]; then
-
-        if [[ "$executable_path" = /* ]]; then
-            export SUBMITJOBS_MPIRUN="ibrun $executable_path $param_file_name"
-        else
-            export SUBMITJOBS_MPIRUN="ibrun ../$executable_path $param_file_name"
-        fi
-
-        # Submit jobs
-        submit_job_slurm
-
-    elif [[ $HOSTNAME =~ login[0-9][0-9].frontier.olcf.ornl.gov ]]; then
-
-        if [[ "$executable_path" = /* ]]; then
-            export SUBMITJOBS_MPIRUN="srun $executable_path $param_file_name"
-        else
-            export SUBMITJOBS_MPIRUN="srun ../$executable_path $param_file_name"
-        fi
-
-        # Submit jobs
-        submit_job_slurm
-
-    elif [[ $HOSTNAME =~ green-prairies.cluster ]]; then
-
-        if [[ "$executable_path" = /* ]]; then
-            export SUBMITJOBS_MPIRUN="srun --mpi=pmix $executable_path $param_file_name"
-        else
-            export SUBMITJOBS_MPIRUN="srun --mpi=pmix ../$executable_path $param_file_name"
-        fi
-
-        # Submit jobs
-        submit_job_slurm
-
-    elif [[ $OSTYPE == darwin* ]]; then
-
-        # No scheduler on macOS: run in the foreground with mpirun
-        if [[ -z "$num_mpi_tasks" ]]; then
-            echo "Error: -m <num_mpi_tasks> is required on macOS (used for mpirun -np)." >&2
-            exit 1
-        fi
-
-        if [[ "$executable_path" = /* ]]; then
-            export SUBMITJOBS_MPIRUN="mpirun -np $num_mpi_tasks $executable_path $param_file_name"
-        else
-            export SUBMITJOBS_MPIRUN="mpirun -np $num_mpi_tasks ../$executable_path $param_file_name"
-        fi
-
-        # Run jobs
-        submit_job_local
-
+    # The job runs from inside its run directory, one level below this one,
+    # so a relative executable path needs a leading ../
+    if [[ "$executable_path" = /* ]]; then
+        export SUBMITJOBS_MPIRUN="$launcher $executable_path $param_file_name"
     else
-
-        echo "Error: Unknown host: $HOSTNAME" >&2
-        echo "This host is not configured. Exiting." >&2
-        exit 1
-
+        export SUBMITJOBS_MPIRUN="$launcher ../$executable_path $param_file_name"
     fi
+
+    # Submit jobs (or run in the foreground when there is no scheduler)
+    "submit_job_$scheduler"
 }
 
 # Entry point

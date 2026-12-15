@@ -63,4 +63,4 @@ for example `-j BNS-N4-MPI32`.
 
 ## Add configs for a new machine
 
-* add new `elif` section in the `main` function
+* add a new `elif` branch in the `detect_machine` function of `SubmitJobs`, setting `scheduler` (`slurm` or `local`) and `launcher` (the MPI launch command)
