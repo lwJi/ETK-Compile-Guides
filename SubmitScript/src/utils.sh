@@ -30,23 +30,26 @@ claim_run_directory() {
 }
 export -f claim_run_directory
 
-# Create a new job directory, move files inside, and launch jobs
-create_and_organize_job_directory_and_launch_jobs() {
-    local param_file=$1
-    local job_name=$2
-    local job_id=$3
+# Claim a run directory, copy the parameter file into it, and run the given
+# launch command from inside it. Shared by submitjobs_run and the deprecated
+# entry point below.
+submitjobs_launch() {
+    # Under Slurm the scheduler sets the job ID; a local run sets its own
+    local job_id=${SLURM_JOB_ID:-${SUBMITJOBS_JOBID:-}}
 
-    # Validate input arguments
-    if [[ -z "$param_file" || -z "$job_name" || -z "$job_id" ]]; then
-        echo "Error: Missing required arguments. Usage: create_and_organize_job_directory_and_launch_jobs <param_file> <job_name> <job_id>"
+    if [[ -z "$SUBMITJOBS_PARFILE" || -z "$SUBMITJOBS_JOBNAME" || -z "$job_id" ]]; then
+        echo "Error: SUBMITJOBS_PARFILE, SUBMITJOBS_JOBNAME or the job ID is missing. Start the subscript through SubmitJobs."
+        exit 1
+    fi
+    if [[ $# -eq 0 ]]; then
+        echo "Error: No launch command. Start the subscript through SubmitJobs."
         exit 1
     fi
 
     local job_output_dir
-    job_output_dir=$(claim_run_directory "$job_name") || exit 1
-    cp "$param_file" "$job_output_dir" || { echo "Error: Failed to copy $param_file to $job_output_dir"; exit 1; }
+    job_output_dir=$(claim_run_directory "$SUBMITJOBS_JOBNAME") || exit 1
+    cp "$SUBMITJOBS_PARFILE" "$job_output_dir" || { echo "Error: Failed to copy $SUBMITJOBS_PARFILE to $job_output_dir"; exit 1; }
     mv "stdlog.$job_id" "$job_output_dir" 2>/dev/null || echo "Warning: stdlog.$job_id not found"
-    # mv "$job_name.e$job_id" "$job_output_dir" 2>/dev/null || echo "Warning: $job_name.e$job_id not found"
 
     (
         cd "$job_output_dir" || { echo "Error: Failed to change directory to $job_output_dir"; exit 1; }
@@ -55,12 +58,12 @@ create_and_organize_job_directory_and_launch_jobs() {
         echo "======================================================================"
         echo "Launch MPI code..."
         echo "----------------------------------------------------------------------"
-        echo "MPIRUN = $SUBMITJOBS_MPIRUN"
+        echo "MPIRUN = $*"
         echo
         echo "Job started on $(hostname) at $(date)"
         echo "======================================================================"
 
-        time $SUBMITJOBS_MPIRUN > stdout.txt 2> stderr.txt
+        time "$@" > stdout.txt 2> stderr.txt
 
         if [ $? -ne 0 ]; then
           echo "Error: MPI job failed."
@@ -70,5 +73,37 @@ create_and_organize_job_directory_and_launch_jobs() {
         echo "======================================================================"
         echo "Job Ended at $(date)"
     )
+}
+export -f submitjobs_launch
+
+# Run side of SubmitJobs: a subscript calls this as its last line. Arguments, if
+# any, go between the launcher and the executable: a wrapper that runs in front
+# of the executable on every rank, or extra launcher options. Everything else
+# comes from what SubmitJobs exported:
+#   SUBMITJOBS_JOBNAME          job name; run directories are <job name>_rNNNN
+#   SUBMITJOBS_PARFILE          parameter file, as given to -p
+#   SUBMITJOBS_EXE              executable, as an absolute path
+#   SUBMITJOBS_LAUNCHER         MPI launch command, split on spaces; sets
+#                               OMP_NUM_THREADS if -o was given
+submitjobs_run() {
+    if [[ -z "$SUBMITJOBS_EXE" ]]; then
+        echo "Error: SUBMITJOBS_EXE is missing. Start the subscript through SubmitJobs."
+        exit 1
+    fi
+
+    # The parameter file is copied into the run directory, so launch with its
+    # base name. SUBMITJOBS_LAUNCHER is left unquoted to split it into words.
+    submitjobs_launch $SUBMITJOBS_LAUNCHER "$@" "$SUBMITJOBS_EXE" "$(basename "$SUBMITJOBS_PARFILE")"
+}
+export -f submitjobs_run
+
+# Deprecated: the entry point subscripts called before submitjobs_run, with the
+# parameter file, the job name and the job ID as arguments. The first two are
+# still honored, so a subscript that passes its own job name keeps working; the
+# job ID is found by submitjobs_launch. It still runs the flat SUBMITJOBS_MPIRUN
+# string, so a subscript that edits that string keeps working too.
+create_and_organize_job_directory_and_launch_jobs() {
+    local SUBMITJOBS_PARFILE=$1 SUBMITJOBS_JOBNAME=$2
+    submitjobs_launch $SUBMITJOBS_MPIRUN
 }
 export -f create_and_organize_job_directory_and_launch_jobs
