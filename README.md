@@ -75,7 +75,7 @@ The per-machine workflow is then:
   - `<machine>.cfg` — Cactus option list (compilers, flags, library paths); the `VERSION =` line is a cache key — changing it forces a full reconfigure and rebuild
 - `CompileScript/Compile-ETK` — generic build driver wrapping `gmake`
 - `ThornList/*.th` — Cactus component lists in GetComponents format, including machine-specific variants (`asterx-frontier.th`, `asterx-gp.th`)
-- `SubmitScript/` — `SubmitJobs` job-submission tool (Slurm/PBS/macOS, with job chaining via `-n <njobs>:<dependentID>`); see `SubmitScript/README.md`
+- `SubmitScript/` — `SubmitJobs` job-submission tool (Slurm, or a local foreground run on macOS; with Slurm job chaining via `-n <njobs>:<dependentID>`); see `SubmitScript/README.md`
 
 ## `gmake` options
 
