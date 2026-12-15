@@ -102,10 +102,10 @@ From a simulation directory on `$SCRATCH` containing `params.par`, submit one jo
 ```bash
 $ETKGUIDE/../SubmitScript/SubmitJobs -n 1 \
     -e $ETKPATH/Cactus/exe/cactus_etk -p params.par \
-    -N 1 -m 4 -t 00:10:00 -q debug -a my_project \
+    -N 1 -m 4 -t 00:10:00 -q gpu-dev -a my_project \
     -s $ETKGUIDE/subscript-baremetal
 ```
 
-When the production partitions are available, use `-q gpu-dev` for a short test or `-q gpu` for a production run. Keep `-m` at four times the node count for one rank per GPU. [TACC partitions and job launching](https://docs.tacc.utexas.edu/hpc/horizon/#running-jobs)
+Use `-q gpu-dev` for a short test and `-q gpu` for a production run; the `debug` partition of the early-access period no longer exists. Keep `-m` at four times the node count for one rank per GPU. [TACC partitions and job launching](https://docs.tacc.utexas.edu/hpc/horizon/#running-jobs)
 
 For the parallel HDF5 variant, pass `-e "$ETKPATH/Cactus/exe/cactus_etk_phdf5"` and `-s "$ETKGUIDE/subscript-baremetal-phdf5"` to load the matching modules on the compute node.
