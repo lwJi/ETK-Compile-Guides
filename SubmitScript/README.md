@@ -75,7 +75,7 @@ Arguments to `submitjobs_run` go between the launcher and the executable. For ex
 submitjobs_run "${ETKGUIDE}/bind-horizon-gpu"
 ```
 
-Command-line options win over the subscript. `-N`, `-m`, `-t`, `-q` and `-a` override the `#SBATCH` lines, and `-o` overrides an `OMP_NUM_THREADS` set in the subscript, so the subscript's value acts as the default.
+Command-line options win over the subscript. `-N`, `-m`, `-t`, `-q` and `-a` override the `#SBATCH` lines, and `-o` overrides an `OMP_NUM_THREADS` set in the subscript, so the subscript's value acts as the default. Write that default as `export OMP_NUM_THREADS="${OMP_NUM_THREADS:-1}"`: the subscript then sees the `-o` value too, which matters if it uses `OMP_NUM_THREADS` itself, for example in a launcher option passed to `submitjobs_run`.
 
 Subscripts written for the earlier interface, ending in `create_and_organize_job_directory_and_launch_jobs "${SUBMITJOBS_PARFILE}" ...`, still work. That function is deprecated; it runs the `SUBMITJOBS_MPIRUN` string as before. When switching to `submitjobs_run`, drop the old arguments: they would be taken as part of the launch command.
 

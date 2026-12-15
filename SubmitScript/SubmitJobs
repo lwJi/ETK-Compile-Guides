@@ -197,11 +197,14 @@ main() {
     # What the job needs to know, read by submitjobs_run (src/utils.sh) when
     # the subscript calls it. The job runs from inside its run directory, so
     # the executable is passed as an absolute path. The -o value is always
-    # exported, empty when not given, so a stale one cannot leak in.
+    # exported, empty when not given, so a stale one cannot leak in. It is
+    # also exported as OMP_NUM_THREADS, so the subscript can read it;
+    # submitjobs_launch sets it again in case the subscript changed it.
     export SUBMITJOBS_JOBNAME="$job_name"
     export SUBMITJOBS_PARFILE="$param_file"
     export SUBMITJOBS_LAUNCHER="$launcher"
     export SUBMITJOBS_OMP_NUM_THREADS="$num_omp_threads"
+    [[ -n "$num_omp_threads" ]] && export OMP_NUM_THREADS="$num_omp_threads"
     if [[ "$executable_path" = /* ]]; then
         export SUBMITJOBS_EXE="$executable_path"
     else
