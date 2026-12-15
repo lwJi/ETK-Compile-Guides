@@ -3,3 +3,6 @@
 module restore gcc12_4_0
 . /home/spack/rocky8/share/spack/setup-env.sh
 spack env activate gcc12
+
+# srun reads this as --mpi=pmix
+export SLURM_MPI_TYPE=pmix

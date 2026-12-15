@@ -104,31 +104,29 @@ display_job_config() {
 }
 
 # Pick the scheduler (submit_job_<scheduler> is called) and the MPI launcher
-# from what is installed here. Nothing is keyed to a host name: a machine that
-# needs a different launcher sets SUBMITJOBS_LAUNCHER, in its subscript or in
-# the environment SubmitJobs is started from.
+# from what is installed here. Nothing is keyed to a host name: anything else a
+# machine needs goes in its subscript or its Load-Module-CarpetX.
 pick_scheduler_and_launcher() {
-    local default_launcher
-
     if command -v sbatch > /dev/null; then
-        scheduler=slurm
         # TACC machines launch MPI through ibrun; elsewhere use Slurm's srun
-        if command -v ibrun > /dev/null; then
-            default_launcher="ibrun"
-        else
-            default_launcher="srun"
-        fi
-    else
-        # No scheduler (e.g. macOS): run in the foreground with mpirun
-        scheduler=local
-        if [[ -z "$SUBMITJOBS_LAUNCHER" && -z "$num_mpi_tasks" ]]; then
-            echo "Error: no sbatch found, so this is a local run, and -m <num_mpi_tasks> is required (used for mpirun -np)." >&2
+        scheduler=slurm
+        launcher=srun
+        command -v ibrun > /dev/null && launcher=ibrun
+
+    elif [[ $OSTYPE == darwin* ]]; then
+        # No scheduler on macOS: run in the foreground with mpirun
+        if [[ -z "$num_mpi_tasks" ]]; then
+            echo "Error: -m <num_mpi_tasks> is required on macOS (used for mpirun -np)." >&2
             exit 1
         fi
-        default_launcher="mpirun -np $num_mpi_tasks"
-    fi
+        scheduler=local
+        launcher="mpirun -np $num_mpi_tasks"
 
-    launcher=${SUBMITJOBS_LAUNCHER:-$default_launcher}
+    else
+        # Do not fall back to mpirun: this may be a login node
+        echo "Error: sbatch not found. SubmitJobs supports Slurm, and local runs on macOS." >&2
+        exit 1
+    fi
 }
 
 # -------------

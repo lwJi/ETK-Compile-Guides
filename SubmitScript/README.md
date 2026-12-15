@@ -86,22 +86,21 @@ Subscripts written for the earlier interface, ending in `create_and_organize_job
 |---|---|---|
 | `sbatch` and `ibrun` (TACC machines) | Slurm | `ibrun` |
 | `sbatch` only | Slurm | `srun` |
-| no `sbatch` (e.g. macOS) | none, run in the foreground | `mpirun -np <-m value>` |
+| no `sbatch`, on macOS | none, run in the foreground | `mpirun -np <-m value>` |
 
-If a machine only needs extra launcher options, pass them to `submitjobs_run`. `gp-slurm/subscript-baremetal` ends with `submitjobs_run --mpi=pmix`, which launches with `srun --mpi=pmix`.
+Anywhere else without `sbatch`, `SubmitJobs` stops with an error. It does not fall back to `mpirun`, because the host may be a login node.
 
-If it needs a different launcher, set `SUBMITJOBS_LAUNCHER`. There are two places, and the subscript wins:
+If a machine needs extra launcher options, pass them to `submitjobs_run`, or set the launcher's own environment variables. For example, `gp-slurm/gcc/Load-Module-CarpetX` exports `SLURM_MPI_TYPE=pmix`, which `srun` reads as `--mpi=pmix`. Because it is in the module file, it also reaches subscripts written for the earlier interface, as long as they source that file.
 
-- in the subscript, before `submitjobs_run`. This also replaces the `env OMP_NUM_THREADS=...` that `-o` puts in front, so an `OMP_NUM_THREADS` default in that subscript must be written as `"${OMP_NUM_THREADS:-1}"` for `-o` to win.
-- in the environment `SubmitJobs` is started from, e.g. `export SUBMITJOBS_LAUNCHER="srun --mpi=pmix"` in your shell startup file. This also reaches subscripts written for the earlier interface.
+If it needs a different launcher, set `SUBMITJOBS_LAUNCHER` in the subscript, before `submitjobs_run`. This also replaces the `env OMP_NUM_THREADS=...` that `-o` puts in front, so an `OMP_NUM_THREADS` default in that subscript must be written as `"${OMP_NUM_THREADS:-1}"` for `-o` to win. Setting it in the shell `SubmitJobs` is started from has no effect: `SubmitJobs` overwrites it.
 
-## Local runs (no scheduler)
+## Local runs (macOS)
 
-* without `sbatch`, the job runs in the foreground with `mpirun` instead of being submitted
+* on macOS without `sbatch`, the job runs in the foreground with `mpirun` instead of being submitted
 
 * `-m` is required (mapped to `mpirun -np`), `-n` must be `1` (no job chaining), and the scheduler-only options `-N`, `-t`, `-q`, `-a` are ignored
 
-* on macOS, run e.g.
+* run e.g.
 
     ```
     SubmitJobs -n 1 -e cactus_etk -p params.par -m 4 -o 2 -s ${ETKGUIDE}/subscript-baremetal
