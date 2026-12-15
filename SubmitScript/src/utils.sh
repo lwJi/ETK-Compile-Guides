@@ -51,11 +51,6 @@ submitjobs_launch() {
     cp "$SUBMITJOBS_PARFILE" "$job_output_dir" || { echo "Error: Failed to copy $SUBMITJOBS_PARFILE to $job_output_dir"; exit 1; }
     mv "stdlog.$job_id" "$job_output_dir" 2>/dev/null || echo "Warning: stdlog.$job_id not found"
 
-    # -o on the command line wins over any OMP_NUM_THREADS the subscript set
-    if [[ -n "$SUBMITJOBS_OMP_NUM_THREADS" ]]; then
-        export OMP_NUM_THREADS=$SUBMITJOBS_OMP_NUM_THREADS
-    fi
-
     (
         cd "$job_output_dir" || { echo "Error: Failed to change directory to $job_output_dir"; exit 1; }
 
@@ -88,8 +83,8 @@ export -f submitjobs_launch
 #   SUBMITJOBS_JOBNAME          job name; run directories are <job name>_rNNNN
 #   SUBMITJOBS_PARFILE          parameter file, as given to -p
 #   SUBMITJOBS_EXE              executable, as an absolute path
-#   SUBMITJOBS_LAUNCHER         MPI launch command, split on spaces
-#   SUBMITJOBS_OMP_NUM_THREADS  value of -o, if given
+#   SUBMITJOBS_LAUNCHER         MPI launch command, split on spaces; sets
+#                               OMP_NUM_THREADS if -o was given
 submitjobs_run() {
     if [[ -z "$SUBMITJOBS_EXE" ]]; then
         echo "Error: SUBMITJOBS_EXE is missing. Start the subscript through SubmitJobs."
