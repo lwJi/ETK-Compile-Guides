@@ -51,7 +51,7 @@ for example `-j BNS-N4-MPI32`.
 
 ## Writing a subscript
 
-A subscript is an ordinary job script: `#SBATCH` defaults at the top, then module loads and environment setup, then one last line that starts the run with the MPI launcher of the machine.
+A subscript is an ordinary job script: `#SBATCH` defaults at the top, then module loads and environment setup, then one last line that starts the run with the MPI launcher of the machine. `SubmitJobs` refuses a subscript without such a line, before anything is submitted. The line has to be in the subscript itself, not in a file it sources.
 
 ```bash
 submitjobs_run ibrun
@@ -77,12 +77,12 @@ Command-line options win over the subscript. `-N`, `-m`, `-t`, `-q` and `-a` ove
 
 ### Updating an old subscript
 
-Subscripts that end in `create_and_organize_job_directory_and_launch_jobs "${SUBMITJOBS_PARFILE}" ...` do not name a launcher, and `SubmitJobs` refuses to submit them. To update one:
+Subscripts that end in `create_and_organize_job_directory_and_launch_jobs "${SUBMITJOBS_PARFILE}" ...` do not name a launcher, so `SubmitJobs` refuses to submit them. To update one:
 
 * replace that line, including its arguments, with `submitjobs_run <launcher>`, using the launcher in your machine's `subscript-baremetal`; on Green Prairies that is `srun --mpi=pmix`
 * remove any `export SUBMITJOBS_MPIRUN=...` line. If it added a wrapper, pass the wrapper after the launcher. On Horizon: `submitjobs_run ibrun "${ETKGUIDE}/bind-horizon-gpu"`
 
-A `submitjobs_run` line without a launcher, as a short-lived version allowed, needs the launcher added as the first argument. Without any arguments the job stops with an error, but with only a wrapper the wrapper is taken as the launcher and the program runs without MPI.
+A `submitjobs_run` line without a launcher, as a short-lived version allowed, needs the launcher added as the first argument. Without any arguments `SubmitJobs` refuses the subscript. With only a wrapper it cannot tell, and the wrapper is taken as the launcher: `bind-horizon-gpu` then stops with an error, because the MPI rank is missing, but a wrapper without such a check runs the program without MPI.
 
 ## Scheduler and launcher
 

@@ -156,13 +156,15 @@ main() {
     fi
     if [[ ! -f "$subscript" ]]; then
         echo "Error: Subscript '$subscript' not found." >&2
+        if [[ -z "$ETKGUIDE" && "$subscript" == "$default_subscript" ]]; then
+            echo "Set ETKGUIDE to the directory of this machine to use its subscript-baremetal, or pass one with -s." >&2
+        fi
         exit 1
     fi
-    # Subscripts for the interface before submitjobs_run do not name a launcher
-    if grep -q '^[[:space:]]*create_and_organize_job_directory_and_launch_jobs' "$subscript"; then
-        echo "Error: Subscript '$subscript' uses the removed create_and_organize_job_directory_and_launch_jobs." >&2
-        echo "End it with 'submitjobs_run <launcher> [options] [wrapper]' instead. See \"Updating an old subscript\" in" >&2
-        echo "$(dirname "$(realpath "$0")")/README.md" >&2
+    # The subscript must name its MPI launcher
+    if ! grep -qE '^[^#]*submitjobs_run[[:space:]]+[^[:space:]#]' "$subscript"; then
+        echo "Error: Subscript '$subscript' has no 'submitjobs_run <launcher> [options] [wrapper]' line. See" >&2
+        echo "\"Updating an old subscript\" in $(dirname "$(realpath "$0")")/README.md" >&2
         exit 1
     fi
 

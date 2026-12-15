@@ -13,7 +13,7 @@
 #export OMP_PLACES=cores
 
 # Load the modules and the spack env the executable was built with
-source ${ETKGUIDE}/gcc/Load-Module-CarpetX
+source "${ETKGUIDE:?Set ETKGUIDE to the gp-slurm guide directory.}/gcc/Load-Module-CarpetX"
 
 module list
 
