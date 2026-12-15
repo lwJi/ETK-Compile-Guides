@@ -11,29 +11,24 @@ execute_command() {
 }
 export -f execute_command
 
-# Generate a new directory name for a job
-generate_new_directory_name() {
-    # Base name for the new directory
-    local base_name="${1}_r"
+# Create the next run directory, <job_name>_rNNNN, and print its name
+claim_run_directory() {
+    local base="${1}_r" index=0 last dir err
 
-    # Check for existing directories matching the pattern
-    if compgen -G "${base_name}[0-9][0-9][0-9][0-9]" > /dev/null; then
-        # Find the highest-numbered directory
-        local last_run=$(ls -d ${base_name}[0-9][0-9][0-9][0-9] 2>/dev/null | sort -V | tail -n 1)
+    # Start one past the highest existing index
+    last=$(compgen -G "${base}[0-9][0-9][0-9][0-9]" | sort | tail -n 1)
+    [[ -n "$last" ]] && index=$((10#${last##*_r} + 1))
 
-        # Extract the numeric part of the last directory and increment it
-        local last_index=${last_run##*${base_name}}
-        local next_index=$((10#$last_index + 1))
-
-        # Format the new index as a 4-digit number
-        printf -v formatted_index "%04d" $next_index
-        echo "${base_name}${formatted_index}"
-    else
-        # Default to the first directory if no matches
-        echo "${base_name}0000"
-    fi
+    # Plain mkdir is atomic: it fails if another job with the same name got
+    # there first, in which case move on to the next index.
+    printf -v dir '%s%04d' "$base" "$index"
+    until err=$(mkdir "$dir" 2>&1); do
+        [[ -e "$dir" ]] || { echo "Error: $err" >&2; return 1; }
+        printf -v dir '%s%04d' "$base" "$((++index))"
+    done
+    echo "$dir"
 }
-export -f generate_new_directory_name
+export -f claim_run_directory
 
 # Create a new job directory, move files inside, and launch jobs
 create_and_organize_job_directory_and_launch_jobs() {
@@ -47,14 +42,8 @@ create_and_organize_job_directory_and_launch_jobs() {
         exit 1
     fi
 
-    # Check if the output directory already exists
-    local job_output_dir="$(generate_new_directory_name "${job_name}")"
-    if [[ -d "$job_output_dir" ]]; then
-        echo "Error: Directory '${job_output_dir}' already exists. Please check."
-        exit 1
-    fi
-
-    mkdir -p "$job_output_dir" || { echo "Error: Failed to create directory $job_output_dir"; exit 1; }
+    local job_output_dir
+    job_output_dir=$(claim_run_directory "$job_name") || exit 1
     cp "$param_file" "$job_output_dir" || { echo "Error: Failed to copy $param_file to $job_output_dir"; exit 1; }
     mv "stdlog.$job_id" "$job_output_dir" 2>/dev/null || echo "Warning: stdlog.$job_id not found"
     # mv "$job_name.e$job_id" "$job_output_dir" 2>/dev/null || echo "Warning: $job_name.e$job_id not found"
