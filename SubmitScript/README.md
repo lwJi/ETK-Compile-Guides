@@ -86,7 +86,7 @@ A `submitjobs_run` line without a launcher, as a short-lived version allowed, ne
 
 ## Chains, output and dry runs
 
-`-n 3` starts three jobs, each one after the one before it has ended, however it ended (Slurm `afterany`). A job stopped by its wall time is therefore followed by one that can continue from the checkpoint. `-n 3:<job_id>` makes the first of them start after an existing job.
+`-n 3` starts three jobs, each one after the one before it has ended, however it ended (Slurm `afterany`). A job stopped by its wall time is therefore followed by one that can continue from the checkpoint. `-n 3:<job_id>` makes the first of them start after an existing job, and `-n 3:<job_id>:<job_id>` after several.
 
 `SubmitJobs` prints one job ID per line on stdout and everything else on stderr, so the IDs can be captured:
 
@@ -94,7 +94,7 @@ A `submitjobs_run` line without a launcher, as a short-lived version allowed, ne
 ids=$(SubmitJobs -n 3 -e cactus_etk -p params.par -s subscript)
 ```
 
-`--dry-run` starts nothing and writes no files. It prints the commands that would start the jobs on stdout, one per line. A job that would wait for an earlier one of the same chain shows that one as `JOB1`, `JOB2`, ...:
+`--dry-run` starts nothing and writes no files. It prints the commands that would start the jobs on stdout, one per line. A job that would wait for an earlier one of the same chain shows that one as `JOB1`, `JOB2`, ... The lines are for inspection, not for pasting into a shell: the job also needs the variables and functions that `SubmitJobs` exports.
 
 ```
 sbatch -J params -o stdlog.%j -N 4 -n 32 subscript

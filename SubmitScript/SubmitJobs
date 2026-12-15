@@ -21,7 +21,8 @@ display_usage() {
     echo ""
     echo "Required Arguments:"
     echo "  -n  Number of jobs to chain, each starting after the one before it."
-    echo "      With :<job_id> the first one starts after that existing job."
+    echo "      With :<job_id> the first one starts after that existing job, with"
+    echo "      :<job_id>:<job_id> after all of them."
     echo "  -e  Path to the executable"
     echo "  -p  Path to the parameter file"
     echo ""
@@ -165,6 +166,7 @@ main() {
     fi
 
     # Split -n into the number of jobs and the job the first one starts after
+    # (or several, separated by colons, as sbatch -d takes them)
     IFS=: read -r num_jobs dependent_job_id <<< "$num_jobs_dependent_job_id"
     if [[ ! "$num_jobs" =~ ^[1-9][0-9]*$ ]]; then
         echo "Error: -n needs a number of jobs of 1 or more, got '$num_jobs'." >&2

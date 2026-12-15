@@ -23,7 +23,7 @@
 # dependent_job_id if that was given
 submit_chain() {
     local after=$dependent_job_id
-    local index
+    local index line
     local -a submit_command
 
     for ((index = 1; index <= num_jobs; index++)); do
@@ -31,8 +31,8 @@ submit_chain() {
 
         if [[ -n "$dry_run" ]]; then
             # Quoted, so that an argument with a space is seen to be one argument
-            printf '%q ' "${submit_command[@]}"
-            echo
+            printf -v line '%q ' "${submit_command[@]}"
+            echo "${line% }"
             # The ID of a job that was never started: name it by its position
             after="JOB$index"
         else
