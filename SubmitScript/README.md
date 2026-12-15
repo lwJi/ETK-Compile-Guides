@@ -64,9 +64,10 @@ submitjobs_run
 | `SUBMITJOBS_JOBNAME` | job name, from `-j` or the parameter file name |
 | `SUBMITJOBS_PARFILE` | parameter file, as given to `-p` |
 | `SUBMITJOBS_EXE` | executable from `-e`, as an absolute path |
-| `SUBMITJOBS_LAUNCHER` | MPI launch command, see [Scheduler and launcher](#scheduler-and-launcher); with `-o 8` it becomes, for example, `env OMP_NUM_THREADS=8 ibrun` |
+| `SUBMITJOBS_LAUNCHER` | MPI launch command, see [Scheduler and launcher](#scheduler-and-launcher) |
+| `SUBMITJOBS_OMP_NUM_THREADS` | value of `-o`, empty if it was not given |
 
-The launch command is `$SUBMITJOBS_LAUNCHER [arguments] $SUBMITJOBS_EXE <parameter file>`. The launcher is split on spaces; everything else is passed on unchanged.
+The launch command is `$SUBMITJOBS_LAUNCHER [arguments] $SUBMITJOBS_EXE <parameter file>`, with `env OMP_NUM_THREADS=<value>` in front if `-o` was given. The launcher is split on spaces; everything else is passed on unchanged.
 
 Arguments to `submitjobs_run` go between the launcher and the executable. For example, `horizon/subscript-baremetal` passes a wrapper that runs in front of the executable on every rank:
 
@@ -92,7 +93,7 @@ Anywhere else without `sbatch`, `SubmitJobs` stops with an error. It does not fa
 
 If a machine needs extra launcher options, pass them to `submitjobs_run`, or set the launcher's own environment variables. For example, `gp-slurm/gcc/Load-Module-CarpetX` exports `SLURM_MPI_TYPE=pmix`, which `srun` reads as `--mpi=pmix`. Because it is in the module file, it also reaches subscripts written for the earlier interface, as long as they source that file.
 
-If it needs a different launcher, set `SUBMITJOBS_LAUNCHER` in the subscript, before `submitjobs_run`. This also replaces the `env OMP_NUM_THREADS=...` that `-o` puts in front, so an `OMP_NUM_THREADS` default in that subscript must be written as `"${OMP_NUM_THREADS:-1}"` for `-o` to win. Setting it in the shell `SubmitJobs` is started from has no effect: `SubmitJobs` overwrites it.
+If it needs a different launcher, set `SUBMITJOBS_LAUNCHER` in the subscript, before `submitjobs_run`. `-o` still applies. Setting it in the shell `SubmitJobs` is started from has no effect: `SubmitJobs` overwrites it.
 
 ## Local runs (macOS)
 

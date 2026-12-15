@@ -83,8 +83,8 @@ export -f submitjobs_launch
 #   SUBMITJOBS_JOBNAME          job name; run directories are <job name>_rNNNN
 #   SUBMITJOBS_PARFILE          parameter file, as given to -p
 #   SUBMITJOBS_EXE              executable, as an absolute path
-#   SUBMITJOBS_LAUNCHER         MPI launch command, split on spaces; sets
-#                               OMP_NUM_THREADS if -o was given
+#   SUBMITJOBS_LAUNCHER         MPI launch command, split on spaces
+#   SUBMITJOBS_OMP_NUM_THREADS  value of -o, empty if it was not given
 submitjobs_run() {
     if [[ -z "$SUBMITJOBS_EXE" ]]; then
         echo "Error: SUBMITJOBS_EXE is missing. Start the subscript through SubmitJobs."
@@ -93,7 +93,8 @@ submitjobs_run() {
 
     # The parameter file is copied into the run directory, so launch with its
     # base name. SUBMITJOBS_LAUNCHER is left unquoted to split it into words.
-    submitjobs_launch $SUBMITJOBS_LAUNCHER "$@" "$SUBMITJOBS_EXE" "$(basename "$SUBMITJOBS_PARFILE")"
+    submitjobs_launch ${SUBMITJOBS_OMP_NUM_THREADS:+env OMP_NUM_THREADS="$SUBMITJOBS_OMP_NUM_THREADS"} \
+        $SUBMITJOBS_LAUNCHER "$@" "$SUBMITJOBS_EXE" "$(basename "$SUBMITJOBS_PARFILE")"
 }
 export -f submitjobs_run
 
