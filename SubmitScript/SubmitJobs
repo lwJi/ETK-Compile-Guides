@@ -26,7 +26,7 @@ display_usage() {
     echo ""
     echo "Optional Arguments:"
     echo "  -s  Subscript (default: ./subscript-baremetal if present, otherwise the"
-    echo "      subscript-baremetal shipped with SubmitJobs)"
+    echo "      \${ETKGUIDE}/subscript-baremetal of this machine)"
     echo "  OR provide all of the following:"
     echo "    -N  Number of nodes"
     echo "    -m  Number of MPI tasks"
@@ -100,30 +100,22 @@ display_job_config() {
     echo "Subscript:       ${subscript:-N/A}"
     echo "Job name:        ${job_name:-N/A}"
     echo "Scheduler:       ${scheduler:-N/A}"
-    echo "Launcher:        ${launcher:-N/A}"
 }
 
-# Pick the scheduler (submit_job_<scheduler> is called) and the MPI launcher
-# from what is installed here. Nothing is keyed to a host name: anything else a
-# machine needs goes in its subscript or its Load-Module-CarpetX.
-pick_scheduler_and_launcher() {
+# Pick the scheduler: submit_job_<scheduler> is called. The MPI launcher is not
+# picked here; the subscript names it when it calls submitjobs_run.
+pick_scheduler() {
     if command -v sbatch > /dev/null; then
-        # TACC machines launch MPI through ibrun; elsewhere use Slurm's srun
         scheduler=slurm
-        launcher=srun
-        command -v ibrun > /dev/null && launcher=ibrun
-
     elif [[ $OSTYPE == darwin* ]]; then
-        # No scheduler on macOS: run in the foreground with mpirun
+        # No scheduler on macOS: run in the foreground
         if [[ -z "$num_mpi_tasks" ]]; then
             echo "Error: -m <num_mpi_tasks> is required on macOS (used for mpirun -np)." >&2
             exit 1
         fi
         scheduler=local
-        launcher="mpirun -np $num_mpi_tasks"
-
     else
-        # Do not fall back to mpirun: this may be a login node
+        # Do not run locally: this may be a login node
         echo "Error: sbatch not found. SubmitJobs supports Slurm, and local runs on macOS." >&2
         exit 1
     fi
@@ -137,11 +129,11 @@ pick_scheduler_and_launcher() {
 main() {
     # Default Values
     # Prefer a subscript-baremetal in the current directory, otherwise fall
-    # back to the one shipped next to this script
+    # back to the one of the machine ETKGUIDE points at
     if [[ -f "subscript-baremetal" ]]; then
         default_subscript="subscript-baremetal"
     else
-        default_subscript="$(dirname "$(realpath "$0")")/subscript-baremetal"
+        default_subscript="${ETKGUIDE:+$ETKGUIDE/}subscript-baremetal"
     fi
 
     # Process arguments
@@ -178,9 +170,8 @@ main() {
 
     job_name=${job_name_input:-${param_file_name%.par}}
 
-    # Pick the scheduler and the MPI launcher for this machine
-    local scheduler launcher
-    pick_scheduler_and_launcher
+    local scheduler
+    pick_scheduler
 
     # Display the job configuration
     display_job_config
@@ -192,7 +183,7 @@ main() {
     # that submitjobs_run can make it win over a value set in the subscript.
     export SUBMITJOBS_JOBNAME="$job_name"
     export SUBMITJOBS_PARFILE="$param_file"
-    export SUBMITJOBS_LAUNCHER="$launcher"
+    export SUBMITJOBS_MPI_TASKS="$num_mpi_tasks"
     export SUBMITJOBS_OMP_NUM_THREADS="$num_omp_threads"
     [[ -n "$num_omp_threads" ]] && export OMP_NUM_THREADS="$num_omp_threads"
     if [[ "$executable_path" = /* ]]; then
@@ -203,7 +194,11 @@ main() {
 
     # Deprecated: the whole launch command as one string, relative to the run
     # directory, for subscripts that still call
-    # create_and_organize_job_directory_and_launch_jobs.
+    # create_and_organize_job_directory_and_launch_jobs. Those do not name a
+    # launcher, so guess it from what is installed here.
+    local launcher=srun
+    command -v ibrun > /dev/null && launcher=ibrun
+    [[ $scheduler == local ]] && launcher="mpirun -np $num_mpi_tasks"
     if [[ "$executable_path" = /* ]]; then
         export SUBMITJOBS_MPIRUN="$launcher $executable_path $param_file_name"
     else

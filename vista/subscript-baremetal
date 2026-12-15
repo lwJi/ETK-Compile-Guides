@@ -20,4 +20,4 @@ module list
 # ------------------------------------------------------
 # Create a directory for the current run and launch jobs
 # ------------------------------------------------------
-submitjobs_run
+submitjobs_run ibrun

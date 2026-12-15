@@ -76,25 +76,29 @@ submitjobs_launch() {
 }
 export -f submitjobs_launch
 
-# Run side of SubmitJobs: a subscript calls this as its last line. Arguments, if
-# any, go between the launcher and the executable: a wrapper that runs in front
-# of the executable on every rank, or extra launcher options. Everything else
-# comes from what SubmitJobs exported:
+# Run side of SubmitJobs: a subscript calls this as its last line, with the MPI
+# launcher, its options and any per-rank wrapper as arguments, for example
+#   submitjobs_run ibrun "${ETKGUIDE}/bind-horizon-gpu"
+# The executable and the parameter file are added at the end. They come from
+# what SubmitJobs exported:
 #   SUBMITJOBS_JOBNAME          job name; run directories are <job name>_rNNNN
 #   SUBMITJOBS_PARFILE          parameter file, as given to -p
 #   SUBMITJOBS_EXE              executable, as an absolute path
-#   SUBMITJOBS_LAUNCHER         MPI launch command, split on spaces
 #   SUBMITJOBS_OMP_NUM_THREADS  value of -o, empty if it was not given
+#   SUBMITJOBS_MPI_TASKS        value of -m, empty if it was not given
 submitjobs_run() {
     if [[ -z "$SUBMITJOBS_EXE" ]]; then
         echo "Error: SUBMITJOBS_EXE is missing. Start the subscript through SubmitJobs."
         exit 1
     fi
+    if ! command -v "${1:-}" > /dev/null; then
+        echo "Error: MPI launcher '${1:-}' not found. Name it in the subscript, e.g. submitjobs_run srun"
+        exit 1
+    fi
 
-    # The parameter file is copied into the run directory, so launch with its
-    # base name. SUBMITJOBS_LAUNCHER is left unquoted to split it into words.
+    # The parameter file is copied into the run directory: use its base name
     submitjobs_launch ${SUBMITJOBS_OMP_NUM_THREADS:+env OMP_NUM_THREADS="$SUBMITJOBS_OMP_NUM_THREADS"} \
-        $SUBMITJOBS_LAUNCHER "$@" "$SUBMITJOBS_EXE" "$(basename "$SUBMITJOBS_PARFILE")"
+        "$@" "$SUBMITJOBS_EXE" "$(basename "$SUBMITJOBS_PARFILE")"
 }
 export -f submitjobs_run
 
