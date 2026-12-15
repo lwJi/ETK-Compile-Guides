@@ -32,7 +32,7 @@ Each machine's `README.md` is the authoritative, copy-pasteable version of these
   - Variants come in two axes: compiler toolchain (`gcc`, `cray`, `amd`, `oneapi`, `nvc`, `icc`) and sometimes a pinned version suffix (`cray-20.0.0`, `amd-18.0.1`).
 - **`CompileScript/Compile-ETK`** — generic build driver wrapping `gmake`. Copies the chosen thornlist into `configs/<exe>/ThornList`, then runs `gmake -j<n> <exe>`. `--fresh` removes `configs/<exe>` and re-runs `gmake <exe> options=<cfg>` first. Flags: `-e` executable name (default `etk`), `-t` thornlist, `-c` cfg, `-j` cores, `--fresh`.
 - **`ThornList/*.th`** — Cactus component lists in GetComponents format (`!URL`, `!CHECKOUT`, etc.). Machine-specific variants exist (`asterx-frontier.th`, `asterx-gp.th`).
-- **`SubmitScript/`** — `SubmitJobs` job-submission tool. `detect_machine()` in `SubmitJobs` detects the host by `$HOSTNAME` regex and sets the scheduler and the launcher (`ibrun`/`srun`); shared logic lives in `src/utils.sh` and `src/submit_job_scripts.sh` (`submit_job_slurm` / `submit_job_pbs`). Supports job chaining via `-n <njobs>:<dependentID>`. Either pass full resource flags or a `subscript`. **To add a new machine, add an `elif` host branch in `SubmitJobs`'s `detect_machine()`.**
+- **`SubmitScript/`** — `SubmitJobs` job-submission tool. `detect_machine()` in `SubmitJobs` detects the host by `$HOSTNAME` regex and sets the scheduler and the launcher (`ibrun`/`srun`); shared logic lives in `src/utils.sh` and `src/submit_job_scripts.sh` (`submit_job_slurm` / `submit_job_local`). Supports job chaining via `-n <njobs>:<dependentID>`. Either pass full resource flags or a `subscript`. **To add a new machine, add an `elif` host branch in `SubmitJobs`'s `detect_machine()`.**
 - **`frontera-spack/`** — alternative Spack-based environment setup for Frontera (`spack.yaml` + config cfgs), separate from the module-based flow above.
 
 ## `gmake` cheatsheet (from root README)
@@ -50,4 +50,4 @@ gmake -j8 <config> VERBOSE=yes                 # verbose build
 
 - The trio (`Load-Module-CarpetX`, `Install-AMReX`, `<machine>.cfg`) must stay mutually consistent: module versions loaded must match the library paths and compiler flags in the cfg, and the AMReX install dir (`amrex-<variant>`) must match `AMREX_DIR` in the cfg.
 - Module/stack version notes and known workarounds (e.g. GPU-aware-MPI env vars) are recorded as comments in these files and in machine READMEs — keep them in sync when bumping a stack.
-- `gp-pbs` vs `gp-slurm` are the same cluster (Green Prairies) under two schedulers; pick the matching submit path.
+- `gp-pbs` vs `gp-slurm` are the same cluster (Green Prairies) under two schedulers. `SubmitJobs` only submits to Slurm; `gp-pbs` carries its own job script in `gp-pbs/submitscript/`.
