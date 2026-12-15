@@ -38,6 +38,18 @@
     ${ETKGUIDE}/../CompileScript/Compile-ETK -c ${ETKGUIDE}/gcc/gp.cfg -t thornlists/asterx-gp.th --fresh
     ```
 
+## Submit a job with SubmitJobs
+
+* `${ETKGUIDE}/subscript-baremetal` is the job script for this machine. It sources `${ETKGUIDE}/gcc/Load-Module-CarpetX` and launches with `srun --mpi=pmix`. Fill in the partition in its `#SBATCH -p` line first; it is a placeholder.
+
+* Run the following to submit a job
+
+    ```bash
+    ${ETKGUIDE}/../SubmitScript/SubmitJobs -n 1 -e ${ETKPATH}/Cactus/exe/cactus_etk -p params.par -s ${ETKGUIDE}/subscript-baremetal
+    ```
+
+* See `SubmitScript/README.md` for the options and for what a subscript may set
+
 ## Refs
 
 * read `/home/spack/doc/Readme`

@@ -99,43 +99,36 @@ display_job_config() {
 
     echo "Subscript:       ${subscript:-N/A}"
     echo "Job name:        ${job_name:-N/A}"
+    echo "Scheduler:       ${scheduler:-N/A}"
+    echo "Launcher:        ${launcher:-N/A}"
 }
 
-# Machine table: set the scheduler (submit_job_<scheduler> is called) and the
-# MPI launcher for this host. To add a machine, add an `elif` branch here.
-detect_machine() {
-    if [[ $HOSTNAME =~ login[1-4]\.frontera\.tacc\.utexas\.edu ]]; then
-        scheduler=slurm
-        launcher="ibrun"
+# Pick the scheduler (submit_job_<scheduler> is called) and the MPI launcher
+# from what is installed here. Nothing is keyed to a host name: a machine that
+# needs a different launcher sets SUBMITJOBS_LAUNCHER, in its subscript or in
+# the environment SubmitJobs is started from.
+pick_scheduler_and_launcher() {
+    local default_launcher
 
-    elif [[ $HOSTNAME =~ login[1-4]\.vista\.tacc\.utexas\.edu ||
-            $HOSTNAME =~ ^login[0-9]+\.horizon\.tacc\.utexas\.edu$ ||
-            ${TACC_SYSTEM:-} == horizon ]]; then
+    if command -v sbatch > /dev/null; then
         scheduler=slurm
-        launcher="ibrun"
-
-    elif [[ $HOSTNAME =~ login[0-9][0-9].frontier.olcf.ornl.gov ]]; then
-        scheduler=slurm
-        launcher="srun"
-
-    elif [[ $HOSTNAME =~ green-prairies.cluster ]]; then
-        scheduler=slurm
-        launcher="srun --mpi=pmix"
-
-    elif [[ $OSTYPE == darwin* ]]; then
-        # No scheduler on macOS: run in the foreground with mpirun
-        if [[ -z "$num_mpi_tasks" ]]; then
-            echo "Error: -m <num_mpi_tasks> is required on macOS (used for mpirun -np)." >&2
+        # TACC machines launch MPI through ibrun; elsewhere use Slurm's srun
+        if command -v ibrun > /dev/null; then
+            default_launcher="ibrun"
+        else
+            default_launcher="srun"
+        fi
+    else
+        # No scheduler (e.g. macOS): run in the foreground with mpirun
+        scheduler=local
+        if [[ -z "$SUBMITJOBS_LAUNCHER" && -z "$num_mpi_tasks" ]]; then
+            echo "Error: no sbatch found, so this is a local run, and -m <num_mpi_tasks> is required (used for mpirun -np)." >&2
             exit 1
         fi
-        scheduler=local
-        launcher="mpirun -np $num_mpi_tasks"
-
-    else
-        echo "Error: Unknown host: $HOSTNAME" >&2
-        echo "This host is not configured. Exiting." >&2
-        exit 1
+        default_launcher="mpirun -np $num_mpi_tasks"
     fi
+
+    launcher=${SUBMITJOBS_LAUNCHER:-$default_launcher}
 }
 
 # -------------
@@ -187,12 +180,12 @@ main() {
 
     job_name=${job_name_input:-${param_file_name%.par}}
 
+    # Pick the scheduler and the MPI launcher for this machine
+    local scheduler launcher
+    pick_scheduler_and_launcher
+
     # Display the job configuration
     display_job_config
-
-    # Pick the scheduler and the MPI launcher for this host
-    local scheduler launcher
-    detect_machine
 
     # What the job needs to know, read by submitjobs_run (src/utils.sh) when
     # the subscript calls it. The job runs from inside its run directory, so

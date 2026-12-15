@@ -20,4 +20,5 @@ module list
 # ------------------------------------------------------
 # Create a directory for the current run and launch jobs
 # ------------------------------------------------------
-submitjobs_run
+# --mpi=pmix goes to srun, as SubmitJobs used to do for this cluster
+submitjobs_run --mpi=pmix

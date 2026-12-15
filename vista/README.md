@@ -190,22 +190,25 @@
 
 ## Submit a job
 
-* Add the following line to file `${ETKGUIDE}/../SubmitScript/subscript-baremetal`
+* `${ETKGUIDE}/subscript-baremetal` is the job script for Vista. It loads the build modules on the compute node with
+
     ```bash
-    source {your_compiler}/Load-Module-CarpetX.sh
+    source "${ETKGUIDE}/gcc13-nvcc/Load-Module-CarpetX"
     ```
+
+    Change `gcc13-nvcc` in that line to the variant you compiled with. `ETKGUIDE` must be set in the shell you submit from.
 
 * Run the following to submit a job
 
     ```bash
-    ${ETKGUIDE}/../SubmitScript/SubmitJobs -n 5 -e /path/to/executable -p params.par -N 4 -m 8 -o 2 -t 02:00:00 -q high_priority -a my_project -s ${ETKGUIDE}/../SubmitScript/subscript-baremetal
+    ${ETKGUIDE}/../SubmitScript/SubmitJobs -n 5 -e /path/to/executable -p params.par -N 4 -m 8 -o 2 -t 02:00:00 -q high_priority -a my_project -s ${ETKGUIDE}/subscript-baremetal
     ```
 
     - run `${ETKGUIDE}/../SubmitScript/SubmitJobs --help` for available options
 
 * You can also copy `subscript-baremetal` somewhere as long as you give the correct path to `SubmitJobs` with `-s`
 
-* Add common sbatch options to `subscript-baremetal` such that you don't need to provide them through command line. For example
+* Set common sbatch options in `subscript-baremetal` such that you don't need to provide them through command line. For example
     ```bash
     #SBATCH -p gh
     #SBATCH -A ...
