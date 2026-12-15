@@ -47,14 +47,14 @@ create_and_organize_job_directory_and_launch_jobs() {
         exit 1
     fi
 
-    # Check if the output directory already exists
-    local job_output_dir="$(generate_new_directory_name "${job_name}")"
-    if [[ -d "$job_output_dir" ]]; then
-        echo "Error: Directory '${job_output_dir}' already exists. Please check."
-        exit 1
-    fi
-
-    mkdir -p "$job_output_dir" || { echo "Error: Failed to create directory $job_output_dir"; exit 1; }
+    # Claim the next run directory. Plain mkdir is atomic and fails if another
+    # job with the same name got there first, in which case take the next index.
+    local job_output_dir
+    job_output_dir=$(generate_new_directory_name "$job_name")
+    until mkdir "$job_output_dir" 2>/dev/null; do
+        [[ -d "$job_output_dir" ]] || { echo "Error: Failed to create directory $job_output_dir"; exit 1; }
+        job_output_dir=$(generate_new_directory_name "$job_name")
+    done
     cp "$param_file" "$job_output_dir" || { echo "Error: Failed to copy $param_file to $job_output_dir"; exit 1; }
     mv "stdlog.$job_id" "$job_output_dir" 2>/dev/null || echo "Warning: stdlog.$job_id not found"
     # mv "$job_name.e$job_id" "$job_output_dir" 2>/dev/null || echo "Warning: $job_name.e$job_id not found"
