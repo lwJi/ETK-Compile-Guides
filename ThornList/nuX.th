@@ -162,6 +162,7 @@ CarpetX/ErrorEstimator
 CarpetX/HydroBaseX
 CarpetX/Loop
 CarpetX/ODESolvers
+CarpetX/SphericalSurface
 CarpetX/TmunuBaseX
 CarpetX/Subcycling
 
@@ -173,7 +174,6 @@ CarpetX/Subcycling
 !REPO_BRANCH = nuX
 !CHECKOUT =
 SpacetimeX/AHFinderDirect
-SpacetimeX/AHFinderX
 SpacetimeX/BrillLindquist
 SpacetimeX/Cowling
 SpacetimeX/KerrSchildX
@@ -182,11 +182,8 @@ SpacetimeX/NewRadX
 SpacetimeX/TestNewRadX
 SpacetimeX/Punctures
 SpacetimeX/PunctureTracker
-SpacetimeX/SphericalHarmonics
-SpacetimeX/SphericalSurface
 SpacetimeX/StaticTrumpet
 SpacetimeX/TwoPuncturesX
-SpacetimeX/Weyl
 SpacetimeX/WeylScal4
 SpacetimeX/Z4c
 

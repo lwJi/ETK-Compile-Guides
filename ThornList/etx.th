@@ -160,6 +160,7 @@ CarpetX/ErrorEstimator
 CarpetX/HydroBaseX
 CarpetX/Loop
 CarpetX/ODESolvers
+CarpetX/SphericalSurface
 CarpetX/TmunuBaseX
 
 # UtilForge thorns
@@ -179,7 +180,6 @@ UtilForge/FiniteDiffX
 !REPO_PATH= $2
 !CHECKOUT =
 SpacetimeX/AHFinderDirect
-SpacetimeX/AHFinderX
 SpacetimeX/BrillLindquist
 SpacetimeX/Cowling
 SpacetimeX/Multipole
@@ -187,11 +187,8 @@ SpacetimeX/NewRadX
 SpacetimeX/TestNewRadX
 #SpacetimeX/Punctures
 SpacetimeX/PunctureTracker
-#SpacetimeX/SphericalHarmonics
-SpacetimeX/SphericalSurface
 SpacetimeX/StaticTrumpet
 SpacetimeX/TwoPuncturesX
-#SpacetimeX/Weyl
 SpacetimeX/WeylScal4
 SpacetimeX/WeylScalo
 SpacetimeX/Z4c
