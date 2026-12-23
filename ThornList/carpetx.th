@@ -153,6 +153,7 @@ CarpetX/Algo
 CarpetX/Arith
 CarpetX/BoxInBox
 CarpetX/CarpetX
+CarpetX/CarpetXMask
 CarpetX/CarpetXRegrid
 CarpetX/CoordinatesX
 CarpetX/Derivs
@@ -167,6 +168,7 @@ CarpetX/ParticlesX
 #CarpetX/PoissonX
 CarpetX/SIMDWaveToyX
 CarpetX/SpacetimeWaveToyX
+CarpetX/SphericalSurface
 CarpetX/StaggeredWaveToyX
 CarpetX/TestArrayGroup
 CarpetX/TestBoundaries
@@ -188,6 +190,8 @@ CarpetX/TestSubcyclingProlong
 CarpetX/TestSubcyclingMixedProlong
 CarpetX/TestSubcyclingNoRestrict
 CarpetX/TestRestrictTags
+CarpetX/TestSharedPoints
+CarpetX/TestSphericalSurface
 CarpetX/TestSymmetries
 CarpetX/TmunuBaseX
 CarpetX/VGFWaveToyX
